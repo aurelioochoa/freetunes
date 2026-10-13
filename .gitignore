@@ -2,6 +2,10 @@
 __pycache__/
 *.py[cod]
 .pytest_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
 backend/.venv/
 *.log
 
@@ -11,4 +15,5 @@ frontend/dist/
 
 # Session / local
 .unlazy/
+session-*.md
 .DS_Store

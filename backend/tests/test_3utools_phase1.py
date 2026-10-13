@@ -107,6 +107,15 @@ def test_crash_kind_and_header_helpers():
     assert "26" in parsed["os_version"]
 
 
+def test_slow_is_reachable_before_low():
+    """"slow" contains "low": it must be checked first or it never wins."""
+    from app.services import diagnostics as diag
+
+    assert diag.matched_hint("backboardd: slow frame commit") == ("warn", "slow")
+    assert diag.matched_hint("low memory warning") == ("warn", "warn")
+    assert diag.matched_hint("IndoorOutdoor, low confidence") == ("warn", "low")
+
+
 def test_crash_detail_mock_and_traversal_guard():
     rows = client.get("/diagnostics/crashes").json()
     name = rows[0]["filename"]

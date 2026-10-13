@@ -26,7 +26,9 @@ export default function BgPreview({ id }: { id: BackgroundName }) {
   }
   return (
     <span className="ft-prev" data-prev={id} aria-hidden="true">
-      <i /><i /><i />
+      <i />
+      <i />
+      <i />
     </span>
   );
 }

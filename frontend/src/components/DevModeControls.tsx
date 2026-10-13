@@ -10,7 +10,12 @@ import { api, type ScreenStatus } from '../api';
  * Self-contained on purpose: the device page and the Screen tab both
  * render it, and neither owns the setup flow.
  */
-export default function DevModeControls({ udid, onChanged, showState = true, fallback }: {
+export default function DevModeControls({
+  udid,
+  onChanged,
+  showState = true,
+  fallback,
+}: {
   udid: string;
   /** Called after a step succeeds so the parent can refresh its own view. */
   onChanged?: () => void;
@@ -33,23 +38,34 @@ export default function DevModeControls({ udid, onChanged, showState = true, fal
   const load = useCallback(async () => {
     try {
       setStatus(await api.screenStatus(udid));
-    } catch { /* keep the last good status */ }
+    } catch {
+      /* keep the last good status */
+    }
   }, [udid]);
 
-  useEffect(() => { setMsg(''); setArmReboot(false); load(); }, [udid, load]);
+  useEffect(() => {
+    setMsg('');
+    setArmReboot(false);
+    load();
+  }, [udid, load]);
 
   async function run(kind: 'reveal' | 'enable' | 'ddi') {
     if (!udid) return;
     setBusy(true);
     setArmReboot(false);
-    setMsg(kind === 'ddi'
-      ? 'Downloading and mounting the developer image — this can take a minute…'
-      : 'Asking the iPhone… unlock it if it prompts.');
+    setMsg(
+      kind === 'ddi'
+        ? 'Downloading and mounting the developer image — this can take a minute…'
+        : 'Asking the iPhone… unlock it if it prompts.'
+    );
     try {
-      const r = kind === 'reveal' ? await api.screenRevealDevMode(udid)
-        : kind === 'enable' ? await api.screenEnableDevMode(udid)
-          : await api.screenMountDdi(udid);
-      setMsg(r.ok ? (r.note || 'Done.') : (r.reason || 'The iPhone refused that.'));
+      const r =
+        kind === 'reveal'
+          ? await api.screenRevealDevMode(udid)
+          : kind === 'enable'
+            ? await api.screenEnableDevMode(udid)
+            : await api.screenMountDdi(udid);
+      setMsg(r.ok ? r.note || 'Done.' : r.reason || 'The iPhone refused that.');
       await load();
       onChanged?.();
     } catch (e) {
@@ -86,27 +102,41 @@ export default function DevModeControls({ udid, onChanged, showState = true, fal
       <div className="ft-media-tools">
         {devmode !== 'on' && (
           <>
-            <button className="ft-icon-btn" disabled={busy}
+            <button
+              className="ft-icon-btn"
+              disabled={busy}
               onClick={() => run('reveal')}
-              title="Adds the Developer Mode row to Settings → Privacy & Security on the iPhone. Nothing else changes.">
+              title="Adds the Developer Mode row to Settings → Privacy & Security on the iPhone. Nothing else changes."
+            >
               Show Developer Mode on iPhone
             </button>
-            <button className={armReboot ? 'ft-sync-btn' : 'ft-icon-btn'} disabled={busy}
+            <button
+              className={armReboot ? 'ft-sync-btn' : 'ft-icon-btn'}
+              disabled={busy}
               onClick={() => (armReboot ? run('enable') : setArmReboot(true))}
-              title="Turns Developer Mode on from here. The iPhone restarts and then asks you to confirm.">
+              title="Turns Developer Mode on from here. The iPhone restarts and then asks you to confirm."
+            >
               {armReboot ? 'Restart the iPhone now?' : 'Turn on Developer Mode (restarts iPhone)'}
             </button>
           </>
         )}
         {devmode !== 'off' && ddi === 'missing' && (
-          <button className="ft-sync-btn" disabled={busy} onClick={() => run('ddi')}
-            title="Downloads and mounts the personalized developer image iOS needs for screen capture. iOS drops it on every restart.">
+          <button
+            className="ft-sync-btn"
+            disabled={busy}
+            onClick={() => run('ddi')}
+            title="Downloads and mounts the personalized developer image iOS needs for screen capture. iOS drops it on every restart."
+          >
             Mount developer image
           </button>
         )}
         {ready && <span className="ft-hint">Live screen is ready — open the Screen tab.</span>}
       </div>
-      {msg && <div className="ft-opmsg" role="status">{msg}</div>}
+      {msg && (
+        <div className="ft-opmsg" role="status">
+          {msg}
+        </div>
+      )}
     </div>
   );
 }

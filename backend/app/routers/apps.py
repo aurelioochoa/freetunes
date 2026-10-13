@@ -3,6 +3,7 @@ from fastapi import APIRouter, Query
 from ..models import AppInfo
 from ..services.afc import RemoteFile, get_afc
 from ..services.app_presence import KNOWN_APPS, get_presence
+from ..services.native_music import NATIVE_MUSIC_ID, NATIVE_MUSIC_NAME, get_native
 
 router = APIRouter(prefix="/apps", tags=["apps"])
 
@@ -10,9 +11,15 @@ router = APIRouter(prefix="/apps", tags=["apps"])
 @router.get("", response_model=list[AppInfo])
 def list_apps() -> list[AppInfo]:
     presence = get_presence()
-    return [AppInfo(bundle_id=bid, name=name, file_sharing=True,
+    apps = [AppInfo(bundle_id=bid, name=name, file_sharing=True,
                     installed=presence.is_installed(bid))
             for bid, name in KNOWN_APPS]
+    # Only jailbroken phones with SSH answer; everyone else sees no extra entry.
+    native = get_native().status()
+    if native.available:
+        apps.append(AppInfo(bundle_id=NATIVE_MUSIC_ID, name=NATIVE_MUSIC_NAME,
+                            file_sharing=False, installed=native.gremlin_installed))
+    return apps
 
 
 @router.get("/{bundle_id}/files")

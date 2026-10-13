@@ -1014,8 +1014,8 @@ def _contour_art() -> dict[str, dict[str, str]]:
         src = f.read()
     block = src.split("const CONTOUR_ART")[1].split("};")[0]
     return {m.group(1): {"portrait": m.group(2), "landscape": m.group(3)}
-            for m in re.finditer(r"'?([\w-]+)'?: \{ portrait: '([^']+)', "
-                                 r"landscape: '([^']+)' \}", block)}
+            for m in re.finditer(r"'?([\w-]+)'?\s*:\s*\{\s*portrait:\s*'([^']+)'\s*,"
+                                 r"\s*landscape:\s*'([^']+)'\s*,?\s*\}", block)}
 
 
 def _hole(path: str) -> dict[str, float]:

@@ -23,13 +23,13 @@ def _read(path: str) -> str:
         return f.read()
 
 
-def _runner_with_colors(colors: dict[str, str]) -> FakeRunner:
+def _runner_with_colors(colors: dict[str, str], product_type: str = "iPhone11,8") -> FakeRunner:
     outputs = {
         ("idevice_id", "-l"): (0, "UDID-1\n", ""),
         ("idevicepair", "validate"): (0, "SUCCESS\n", ""),
         ("ideviceinfo", "-u", "UDID-1", "-k", "DeviceName"): (0, "Phone\n", ""),
         ("ideviceinfo", "-u", "UDID-1", "-k", "ProductVersion"): (0, "26.0.1\n", ""),
-        ("ideviceinfo", "-u", "UDID-1", "-k", "ProductType"): (0, "iPhone11,8\n", ""),
+        ("ideviceinfo", "-u", "UDID-1", "-k", "ProductType"): (0, product_type + "\n", ""),
         ("ideviceinfo", "-u", "UDID-1", "-k", "ModelNumber"): (0, "MLPF3\n", ""),
         ("ideviceinfo", "-u", "UDID-1", "-k", "SerialNumber"): (0, "SER123\n", ""),
         ("ideviceinfo", "-u", "UDID-1", "-k", "BuildVersion"): (0, "23A355\n", ""),
@@ -97,6 +97,62 @@ def test_unknown_combo_hides():
     assert resolve_device_color("", "", "", "", "") == ("", "")
 
 
+# ---- Older iOS: a name beats the front-bezel RGB ----
+
+def test_iphone4_black_name_beats_front_rgb():
+    # Live iPhone 4 (iPhone3,2, iOS 7.1.2, MD128): DeviceColor is the real
+    # finish, DeviceEnclosureColor is the literal "unknown", and
+    # DeviceRGBColor is 3881788 = 0x3b3b3c — a generic bezel gray that
+    # would otherwise show as an unnamed "space gray" chip.
+    name, hexval = resolve_device_color(
+        "iPhone3,2", front="black", enclosure="unknown", rgb="3881788")
+    assert name == "Black"
+    assert hexval == "#1d1d1f"
+
+
+def test_iphone4_white_name_beats_front_rgb():
+    # Same unit in white: still a name, never the bezel RGB.
+    assert resolve_device_color(
+        "iPhone3,1", front="white", enclosure="unknown", rgb="3881788") == (
+        "White", "#f5f5f7")
+
+
+def test_front_rgb_still_resolves_without_a_name():
+    # Nothing names the finish, so the bezel RGB is all we have: keep it,
+    # just without inventing a name for it.
+    assert resolve_device_color("iPhone3,2", rgb="3881788") == ("", "#3b3b3c")
+
+
+def test_enclosure_rgb_still_beats_a_name():
+    # Exact back/frame RGB outranks a name — the RGB is the real colour.
+    assert resolve_device_color(
+        "iPhone3,2", front="black", enclosure_rgb="16711680") == ("", "#ff0000")
+
+
+def test_enclosure_id_beats_a_front_name():
+    # Mixed pair: the enclosure id is the more specific signal.
+    assert resolve_device_color(
+        "iPhone11,8", front="black", enclosure="8") == ("Coral", "#ff7f6b")
+
+
+def test_named_case_and_prefix_labels():
+    # lockdown names arrive lowercase/parenthesized; the chip still shows
+    # the marketing casing.
+    assert resolve_device_color("iPhone3,2", front="Midnight") == (
+        "Midnight", "#1e2a38")
+    assert resolve_device_color("iPhone3,2", front="(PRODUCT)RED") == (
+        "(Product)Red", "#c8102e")
+    assert resolve_device_color("iPhone3,2", front="product red") == (
+        "(PRODUCT)RED", "#c8102e")
+
+
+def test_placeholder_strings_are_not_names():
+    # "unknown" / "none" are what unreadable keys report; they must not
+    # resolve to a swatch.
+    assert resolve_device_color("iPhone3,2", front="unknown") == ("", "")
+    assert resolve_device_color("iPhone3,2", front="none") == ("", "")
+
+
 # ---- Service wiring ----
 
 def test_list_devices_exposes_color():
@@ -117,10 +173,24 @@ def test_missing_keys_hide_gracefully():
     assert d.device_color_hex == ""
 
 
+def test_iphone4_locks_in_a_named_finish():
+    # The keys an iOS 7 iPhone 4 actually reports, through the service.
+    runner = _runner_with_colors({
+        "DeviceColor": "black",
+        "DeviceEnclosureColor": "unknown",
+        "DeviceRGBColor": "3881788",
+    }, product_type="iPhone3,2")
+    (d,) = DeviceService(runner=runner, available=True).list_devices()
+    assert d.model_id == "iphone-4"
+    assert d.device_color == "Black"
+    assert d.device_color_hex == "#1d1d1f"
+
+
 def test_api_contract_carries_color():
     from fastapi.testclient import TestClient
-    from app.main import create_app
+
     import app.services.devices as devices_mod
+    from app.main import create_app
 
     svc = DeviceService(runner=_runner_with_colors({
         "DeviceColor": "1",
@@ -158,6 +228,21 @@ def test_header_css_has_finish_styles():
     assert ".ft-chip.is-color" in css
     assert ".ft-color-dot" in css
     assert ".ft-header[data-color]" in css
+
+
+def test_iphone4_chip_skips_the_finish_ring():
+    # The iPhone 4 render is a near-square slab: a ring drawn on the chip's
+    # 9px radius would float past its corners, so that one chip keeps the
+    # plain glass shadow. The rule needs the model id on the chip itself.
+    css = _read(CSS)
+    opt_out = re.search(
+        r"\.ft-device\[data-model='iphone-4'\][^{]*\{([^}]*)\}", css)
+    assert opt_out, "no rule scoping the finish ring away from the iPhone 4 chip"
+    assert "box-shadow: var(--glass-shadow)" in opt_out.group(1), \
+        "the iPhone 4 chip must fall back to the plain glass shadow"
+    assert "1.5px" not in opt_out.group(1), "the ring must be gone, not kept"
+    assert re.search(r"data-trust=\{trust\}\s*\n\s*data-model=", _read(HEADER)), \
+        "the chip needs its model id (next to data-trust, same element) to scope that"
 
 
 def test_api_types_carry_color():

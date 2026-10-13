@@ -41,7 +41,9 @@ def test_responsive_drawer_and_table():
 def test_device_panel():
     assert os.path.isfile(PANEL), "missing DevicePanel component"
     panel = _read(PANEL)
-    for field in ("battery", "serial", "storage", "UDID"):
+    for field in ("battery", "serial", "storage", "UDID",
+                  "model number", "sim", "health", "imei 2", "carrier lock",
+                  "flag"):
         assert field.lower() in panel.lower(), f"panel must show {field}"
     assert "clipboard" in panel.lower(), "UDID needs a copy button"
     assert "DevicePanel" in _read(APP), "App must render the panel"

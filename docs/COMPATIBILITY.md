@@ -1,9 +1,9 @@
 # freetunes compatibility list
 
-Honest, sourced, updated 2026-09. Key point up front: **freetunes only uses
-the safest FOSS surface — AFC File Sharing + backup — which works on every
-iPhone below.** The limits come from iOS versions and library builds, not
-from phone models.
+Implementation notes updated 2026-10. The upstream support references and
+App Store requirements below were checked in 2026-09; they are not a new
+hardware certification. Support depends on iOS, library builds and the
+operation being attempted.
 
 **How to read the certainty labels:**
 
@@ -11,9 +11,12 @@ from phone models.
 - ➖ **Expected** — same code path as a verified neighbor, no contrary report.
 - ❌ **Untested** — nobody (including us) has proven it on real hardware yet.
 
-> freetunes' own backend is still **mock** (`FREETUNES_MOCK=1`). End-to-end
-> sync on a real device is ❌ **Untested** until P1 lands. Everything below
-> describes what the underlying FOSS libraries can do, so the doc stays true.
+> Real device detection, backup, files, diagnostics and screen tooling have
+> implemented backends. **Standard app File Sharing sync remains mocked**:
+> `get_afc()` selects MockAFC and `RealAFC` is still a stub, even when
+> `FREETUNES_MOCK=0`. The library matrix describes upstream capabilities,
+> not completed end-to-end freetunes transfer support. The jailbreak Music
+> target uses a separate SSH implementation; see section 8.
 
 ## 1. FOSS libraries × iOS versions (the part that actually matters)
 
@@ -69,8 +72,8 @@ freetunes ships real device renders per contour — SE, wide-notch (11 family),
 notch (13/12, 14), Dynamic Island (15) and Pro (16 Pro) — as
 `frontend/public/iphone-*.png` (Rafael Fernandez CC BY-SA 4.0, catalog in
 `frontend/src/devices.ts`). When no iPhone is plugged the header cycles
-through them; the picker is cosmetic until P1 auto-detects the real model
-over lockdown.
+through them; a connected phone auto-matches the artwork from its product
+type. Picking another model only changes the artwork.
 
 ## 3. Target apps (App Store minimums, checked 2026-09)
 
@@ -94,13 +97,20 @@ Consequence: audiobooks need an iPhone XR/XS or newer; ebooks need iPhone
 6. On iOS 26: clean single-source dependency stack (see pitfalls above).
 
 ## 5. What freetunes itself has proven
-- ✅ Unit + contract tests, `make verify` green, production build ships.
+- Unit + contract tests cover API behavior, mock sync, background jobs,
+  metadata, device probes and UI wiring; CI builds and checks the project.
 - ✅ Real-device **detection** verified 2026-09: iPhone 13 (iPhone14,5),
   iOS 26.0.1 over USB — `GET /devices` returns name, iOS, trusted state and
   auto-matches the picker art. Distro libimobiledevice tools + active usbmuxd.
 - ❌ **Not yet verified**: real-device preview → push → pull sync (AFC writes
   still go to MockAFC), and target-app presence detection. That is P1's exit
-  criteria.
+  criteria. Running a mock job successfully does not prove a real transfer.
+- ✅ **Jailbroken iPhone 4 (iPhone3,2), iOS 6.1.3, verified by hand 2026-09-29**:
+  Gremlin installed, 104 AAC tracks imported with `gimport`, played in the
+  stock Music app. Writing `MediaLibrary.sqlitedb` directly does *not* work
+  (see section 8). The freetunes automation of that procedure (Music app
+  target, `services/native_music.py`) is covered by tests against stand-in
+  `iproxy`/`ssh`/`scp` binaries but has **not yet been run against a phone**.
 - ⚠️ Known on this exact phone today: none of VLC / Readest / BookPlayer is
   installed (`ApplicationLookupFailed`), so sync has nowhere to deliver yet —
   install one from the App Store first.
@@ -120,9 +130,9 @@ Preview and HD need **both** below; QuickTime (USB) and AirPlay need
 neither — any trusted phone works, which is why QuickTime is the fast
 preview on iOS 26 and below.
 
-### The two things iOS demands first
+### The two things Preview and HD demand first
 
-Nothing above can produce a pixel until **both** are true on the phone,
+Preview and HD require **both** on the phone,
 and the Screen tab plus the device page now drive both from the host
 (`POST /screen/setup/…`):
 
@@ -204,3 +214,25 @@ dodge Developer Mode entirely:
   DVT for stills.
 - **AirPlay via uxplay** — already managed from the Screen tab; needs the
   same Wi-Fi on both ends, no phone changes at all.
+
+## 8. Jailbroken iPhones: the Music app target
+
+Apple's Music app has no File Sharing folder, so on a stock iPhone freetunes
+can only hand songs to other apps. On a **jailbroken** iPhone (developed
+against an iPhone 4, iOS 6.1.3) freetunes can import straight into the stock
+Music app.
+
+| Needs | Why |
+|---|---|
+| Jailbreak + **OpenSSH** | freetunes logs in as `root` over the USB tunnel (`iproxy`), never the network |
+| **Gremlin Framework 3.0.2 + Plugin Pack 1.6** | registers each file with Apple's own code; freetunes installs them for you (pinned SHA-256, needs your confirm) |
+| `iproxy`, `ssh`, `scp` on the computer | libimobiledevice + OpenSSH client; old iOS only speaks `ssh-rsa`, so pure-Python SSH libraries cannot connect |
+| AAC (`.m4a`/`.aac`) or MP3 | what iOS 6 Music plays and Gremlin's importer accepts; FLAC/Opus/OGG are listed as skipped |
+
+- The default root password of a jailbroken iPhone is `alpine`. Set
+  `FREETUNES_JB_PASSWORD` if you changed it, and **change it** (`passwd`):
+  anyone on the same Wi-Fi can otherwise log in.
+- Removing songs is not supported from freetunes; delete them on the phone.
+- Imported files live under `/var/mobile/Media/Purchases/` and show up in the
+  stock Music app, including its "Purchased" sync semantics with iTunes.
+- Artwork is not imported by this path (it lives in a separate database).

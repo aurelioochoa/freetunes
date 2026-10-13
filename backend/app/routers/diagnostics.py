@@ -140,7 +140,7 @@ async def syslog_stream(request: Request, udid: str = Query(""),
                     break
                 try:
                     raw = await asyncio.wait_for(proc.stdout.readline(), 1.0)
-                except asyncio.TimeoutError:
+                except TimeoutError:
                     # Heartbeat keeps proxies/EventSource alive on quiet phones.
                     yield ": ping\n\n"
                     continue

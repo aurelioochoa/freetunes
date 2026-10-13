@@ -105,10 +105,10 @@ Warning keywords — any of these words makes a line **amber**:
 | `warn` | Generic caution, incl. low-memory (Jetsam) warnings. | Read the noun after “warn”; memory/disk/battery deserve attention. | `memory warn: Jetsam` |
 | `notice` | Apple’s `<Notice>` = the default `os_log` level: routine, persisted chatter. | Ignore singles; only clusters around a symptom matter. | `wifid(WiFiPolicy)[54] <Notice>` |
 | `throttle` | The device deliberately slowing work: power, thermal or policy. | Look for sibling thermal/low-power lines; expected when hot or in Low Power Mode. | `throttled for 2s` |
+| `slow` | Something exceeded its time budget: frame, launch, IPC. | Note process + duration; pair with timeouts if the UI hung. | `slow frame commit` |
 | `low` | A resource running out: memory, disk, battery, signal. Low memory ends in Jetsam kills (largest process first), which then look like crashes. | Check storage/battery; for “crashes” under load with low-memory lines, read the Jetsam report. | `low memory warning` |
 | `deprecat` | Deprecated API called — still works, flagged for developers. | Ignore unless you develop the named app. | `deprecated API usage` |
 | `retry` | A failure with a plan: another attempt is scheduled. | “retry … ok” is the system working; endless retries are the symptom. | `will retry in 5s` |
-| `slow` | Something exceeded its time budget: frame, launch, IPC. | Note process + duration; pair with timeouts if the UI hung. | `slow frame commit` |
 | `thermal` | Thermal pressure: iOS sheds load (throttle, dim, pause charging) before damage. | Cool down, remove case, unplug; re-test cold before blaming an app. | `thermal warn: throttled` |
 
 Info — the remainder, by definition keyword-free: Apple’s Debug/Info/Default
@@ -122,9 +122,30 @@ IOSurface spam), `SpringBoard` (home screen + launches), `backboardd`
 (touch/display), `configd` (constant, harmless), `wifid` (the classic
 `<Notice>` chatterbox), `backupd` (“error/failed” here threatens backups),
 `CommCenter` (cellular), `mDNSResponder` (Bonjour/AirPlay), `identityservicesd`
-(Apple ID/iMessage), `mediaserverd` (audio/video).
+(Apple ID/iMessage), `mediaserverd` (audio/video) — plus the daemons that
+dominate a modern tail (`locationd`, `WirelessRadioManagerd`, `audiomxd`,
+`thermalmonitord`, `runningboardd`, `appstored`, …; full list with blurbs
+in `COMMON_PROCS`).
 
-Rules: error words win over warning words. Each structured row carries
+Look-alikes — freetunes matches **substrings**, so a red/amber row means a
+word matched, not that something broke. On a real iOS 26 tail the common
+false alarms are `default` → “fault”, `CameraException(None)` →
+“exception”, the process name `thermalmonitord` → “thermal”, and
+`allow`/`below`/`follow` → “low”. Each keyword’s look-alikes live in
+`LogSubtype.lookalikes`.
+
+The in-app "How is each line classified?" guide mirrors this section and
+counts over the lines currently loaded: filter-level cards with counts,
+keyword cards (verdict *noise / watch / worth a look*, meaning, look-alikes,
+what to do) for the words present first, Apple’s five tags with counts,
+and the processes present with what each one does. Per keyword it also
+says how many hits are probably false alarms — only Apple’s own tag
+(`<Notice>`), only inside a longer word or the process name, or on a
+`<Debug>`/`<Info>` line. That note is explanatory; it never changes a
+row’s level.
+
+Rules: error words win over warning words, and within each list the first
+hit wins — `slow` is checked before `low` because it contains it. Each structured row carries
 `match` (the winning keyword, `""` for info) so the viewer can tooltip
 *why* without re-classifying. The `IOSurface "decode: mismatch"` line is a
 real error by keyword but known-benign OS spam on iOS 26: it still shows
@@ -206,35 +227,61 @@ below is the source of truth: backend `CRASH_KIND_INFO` /
 | jetsam | jetsam | Low-memory kills | Apps that "crash" under load with low-memory log lines — read the Jetsam report, not just the log tail. |
 | panic | panic | Kernel panics + unexpected reboots (ResetCounter) | Any unexpected reboot — open the panic log first. |
 
-Common reports — the names you will actually meet (same list as the
-in-app "How is each crash classified?" tab, `COMMON_CRASH_REPORTS`):
+Report names — what each file in the crash store is (same list as the
+in-app "How is each crash classified?" tab, `COMMON_CRASH_REPORTS`). The
+guide shows the names present on the connected iPhone first, with counts,
+and every expanded row reuses the same meaning when the header has no
+exception. **Verdict** answers "do I care?": *noise* = expected
+bookkeeping or a sample, *watch* = a pattern over days is a lead,
+*open* = the device or an app really went down.
 
-| Report | Kind | What it is | What to do |
+| Report | Kind | Verdict | What it is | What to do |
+|---|---|---|---|---|
+| `*.cpu_resource` | crash | noise | CPU-limit sample (`EXC_RESOURCE` CPU): used too much CPU over a window, iOS sampled its threads, usually "Action taken: none". Apple daemons (`backupd`, `duetexpertd`, `ospredictiond`) do this after updates/restores. | Ignore daemon ones; a third-party app daily = battery drain — update it or restrict Background App Refresh. |
+| `*.diskwrites_resource` | crash | noise | Disk-write sample: wrote more than its daily flash budget (~1 GB / 24 h). Not killed. | Occasional = nothing; one app daily = clear its cache (offload + reinstall). |
+| `*.wakeups_resource` | crash | watch | Wakeups sample: woke the CPU too often in the background. | Third-party app = battery drain; turn off its Background App Refresh. |
+| `stacks+<process>` | crash | noise | Stackshot (`bug_type` 288): every thread frozen and recorded because the named service (e.g. `audiomxd`) looked stalled. No exception. | Ignore singles; useful only if you saw the matching glitch at that minute. |
+| `ThermalEvent` | crash | watch | Thermal snapshot: the device got hot and iOS sampled what was running. | Clusters with thermal/throttle log lines = heat or sustained load. |
+| `JetsamEvent` | jetsam | watch | Low-memory report (`bug_type` 298): device-wide process table + kill `reason`, no backtrace. | `per-process-limit` = that app grew too big; `vm-pageshortage` = victim — check `largestProcess`. |
+| `panic-full` / `panic-base` | panic | open | Kernel panic (`bug_type` 210): `panicString` + kernel backtrace, never one app. | Match timestamp vs reboots; sensor/SMC first lines implicate flexes/battery; repeats = hardware until proven otherwise. |
+| `ResetCounter` | panic | open | Reboot with no panic (`bug_type` 115): reset / boot-failure counts. | Single after a forced restart is noise; repeats = unstable power/boot. |
+| `LowBatteryLog` | crash | watch | Shutdown for critically low battery. | Shut down above ~20% = check Battery Health. |
+| `OTAUpdate` | crash | noise | Software-update log (`softwareupdated`). A burst while an update downloads/retries is expected. | Ignore if Software Update succeeds; else free storage, fix network, retry. |
+| `Analytics` | unknown | noise | Daily analytics roll-up (`.ips.ca.synced`) when "Share iPhone Analytics" is on. | Ignore. |
+| `xp_amp_app_usage_dnu` | crash | noise | App Store usage analytics. | Ignore. |
+| `WiFiLQMMetrics` | crash | noise | Wi-Fi link-quality metrics. | Ignore unless chasing Wi-Fi drops. |
+| `SpringBoard` | crash | open | Home-screen / launcher died; owns the `0x8badf00d` watchdog. | Repeats = system instability; update iOS. |
+| `backboardd` | crash | open | Touch / display server. | Repeats with touch freezes point at display hardware. |
+| `ExcUserFault_<process>` | crash | watch | Simulated crash: a serious fault recorded without killing the process. | Ignore unless the same app also really crashes. |
+| any other name (e.g. `WhatsApp`, `localspeechrecognition`) | crash | watch | Normal crash (`bug_type` 309): exception + reason + faulting thread. | One app repeating is a lead; match app + date, reproduce. |
+
+Patterns inside the report, grouped by the question they answer (Apple
+"Understanding the exception types"). Chips show `×N` when seen on the
+connected iPhone:
+
+| Group | Pattern | What it usually means | What to do |
 |---|---|---|---|
-| `JetsamEvent` | jetsam | Low-memory system report (`bug_type` 298): device-wide process table + kill `reason`, no backtrace. | Read the Reason; `per-process-limit` = that app grew too big, `vm-pageshortage` = victim — check `largestProcess`. |
-| `OTAUpdate` | crash | Software-update system report from the iOS OTA pipeline (`softwareupdated`), not a third-party crash. A small run (e.g. ×3) after an update attempt is expected noise. | If Software Update succeeds, ignore. If updates fail, free storage, fix network, retry. |
-| `SpringBoard` | crash | Home-screen / launcher died; owns the `0x8badf00d` watchdog. | Repeats = system instability; match app + date, reproduce. |
-| `backboardd` | crash | Touch / display server. | Singles are noise; repeats with touch freezes point at display hardware or a bad reboot. |
-| `panic-full` | panic | Kernel panic (`bug_type` 210): `panicString` + kernel backtrace + kexts, never one app. | Match timestamp vs reboots; sensor/SMC first lines implicate flexes/battery; repeats = hardware until proven otherwise. |
-| `ResetCounter` | panic | Reboot with no panic (`bug_type` 115): reset / boot-failure counts instead of a `panicString`. | Single after a forced restart is noise; repeats with no `panic-full` = unstable power/boot. |
-| `ThermalEvent` / `StackShot` | crash | Thermal / stackshot snapshot (`bug_type` 288 family): diagnostic sample, not fatal. | Ignore singles; clusters with thermal/throttle log lines mean heat or sustained load. |
-| `AppName` (e.g. `WhatsApp`) | crash | Normal app crash (`bug_type` 309): exception + reason + faulting thread to symbolicate. | One app repeating is a lead; match app + date, reproduce. |
-
-Exception / termination patterns — any of these in the header tells you
-*how* the process ended (Apple "Understanding the exception types"):
-
-| Pattern | What it usually means | What to do |
-|---|---|---|
-| `EXC_CRASH (SIGABRT)` | Abort: unhandled language exception (e.g. `NSException`), failed assertion, `abort()` called. | Note the exception name, match app + date, reproduce the action. |
-| `EXC_CRASH (SIGKILL)` | Killed by the system: watchdog, memory limit, force-quit. | Read the reason: `0x8badf00d` = hung; Jetsam reason = memory; else check `byProc`. |
-| `EXC_BAD_ACCESS (SIGSEGV)` | Segfault: invalid / out-of-bounds address. | Symbolicate — crashing thread + binary image point at the fault. |
-| `EXC_BAD_ACCESS (SIGBUS)` | Bus error: misaligned address or pointer-auth failure. | Same as SIGSEGV. |
-| `EXC_BREAKPOINT (SIGTRAP)` | Trap: Swift runtime trap (nil, cast, bounds) or violated requirement. | Look for the trap message in the reason. |
-| `EXC_RESOURCE` | Runaway stopped: CPU / memory / wakeups (read the subtype). | Subtype names the resource: CPU = hot loop; memory = Jetsam. |
-| `0x8badf00d` | Watchdog: app hung, SpringBoard killed it ("ate bad food"). | Main-thread backtrace shows where it stuck. |
-| `per-process-limit` | Jetsam: process crossed its own memory ceiling. | Reduce footprint; `rpages × pageSize` (usually 16384) = bytes. |
-| `vm-pageshortage` | Jetsam: system-wide page shortage; background deaths protect the foreground. | Check `largestProcess` — victim may not be the cause. |
-| `jettisoned` | Jetsam: jettisoned for another reason (neither per-process nor page-shortage). | Check `largestProcess` and neighbouring reasons; treat as memory pressure. |
+| Exception — how did it die? | `EXC_CRASH (SIGABRT)` | Abort: unhandled `NSException`, failed assertion, `abort()`. | Note the exception name, reproduce. |
+| | `EXC_CRASH (SIGKILL)` | Killed by the system: watchdog, limit, force-quit. | Look the termination code up below; none = force-quit. |
+| | `EXC_CRASH (SIGQUIT)` | Quit by a managing process (e.g. keyboard extension over its limit). | Lighten or remove the extension. |
+| | `EXC_BAD_ACCESS (SIGSEGV)` | Segfault: invalid / out-of-bounds address. | Symbolicate the crashing thread. |
+| | `EXC_BAD_ACCESS (SIGBUS)` | Misaligned address or pointer-auth failure. | Same as SIGSEGV. |
+| | `EXC_BREAKPOINT (SIGTRAP)` | Swift runtime trap (nil, cast, bounds). | Read the trap message in the reason. |
+| | `EXC_BAD_INSTRUCTION (SIGILL)` | Illegal instruction — rare on arm64. | Update / reinstall that app. |
+| | `EXC_GUARD` | Guarded file descriptor / Mach port misused. | Developer bug — update the app. |
+| | `EXC_RESOURCE` | Resource limit; mostly non-fatal samples, `*_FATAL` kills. | Subtype names the resource. |
+| Termination code — who killed it? | `0x8badf00d` | Watchdog: app hung. | Main-thread backtrace shows where. |
+| | `0xdead10cc` | Held a file / SQLite lock while suspended. | Update that app if it repeats. |
+| | `0xc00010ff` | Thermal kill. | Cool the phone; pairs with ThermalEvent. |
+| | `0xbaaaaaad` | Not a crash: side + volume stackshot. | Ignore. |
+| | `0xbad22222` | VoIP app resumed too often. | Update the calling app. |
+| | `0xbaadca11` | VoIP push without reporting a call. | Update the calling app. |
+| Jetsam reason — why was memory reclaimed? | `per-process-limit` | Crossed its own memory ceiling. | `rpages × pageSize` (usually 16384) = bytes. |
+| | `vm-pageshortage` | System-wide page shortage; victim ≠ cause. | Check `largestProcess`. |
+| | `vnode-limit` | Out of file handles system-wide. | Restart; look for a sync app. |
+| | `highwater` | Daemon over its expected footprint. | Ignore singles. |
+| | `fc-thrashing` | File-cache thrashing. | Free up storage. |
+| | `jettisoned` | Generic memory-pressure kill. | Check `largestProcess`. |
 
 Jetsam reports (`bug_type` 298) differ from crash reports: they carry a
 device-wide process table and kill `reason` (`per-process-limit`,
@@ -250,9 +297,10 @@ Sources: Apple [Interpreting the JSON format](https://developer.apple.com/docume
 [Jetsam event reports](https://developer.apple.com/documentation/xcode/identifying-high-memory-use-with-jetsam-event-reports).
 
 The web card adds kind filter chips, an Exception column, relative dates
-(`Sep 10 · 13d ago`), a "How is each crash classified?" guide (kind cards
-+ common-report chips + pattern chips + Jetsam reasons, mirroring the log
-viewer), clickable `worst: App ×N` filters, expandable rows with "What it means"
+(`Sep 10 · 13d ago`), a "How is each crash classified?" guide (a
+three-step read order, kind cards, report cards with verdicts and counts
+for the names on this iPhone, and grouped pattern chips with `×N` seen
+counts), clickable `worst: App ×N` filters, expandable rows with "What it means"
 plus a truncated preview (`GET /diagnostics/crashes/{filename}`, max 200
 lines / 20KB), `Search log for <app>` cross-link, `Show more`
 pagination, and CSV export.

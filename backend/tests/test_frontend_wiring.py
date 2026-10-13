@@ -56,7 +56,7 @@ def test_every_non_sync_view_has_its_own_route():
 
 
 def test_documentation_covers_every_tab():
-    ids = set(re.findall(r"\{ id: '([a-z-]+)'", DOCS))
+    ids = set(re.findall(r"""\{\s*id:\s*['"]([a-z-]+)['"]""", DOCS))
     # The three sync views share the "copy" guide, Photos rides with Files.
     shared = {"music": "copy", "books": "copy", "audiobooks": "copy",
               "photos": "files", "docs": "start"}

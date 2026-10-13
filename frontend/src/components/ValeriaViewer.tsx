@@ -31,7 +31,11 @@ function hasIdr(bytes: Uint8Array): boolean {
  * thing in the cutout, there is nothing to scroll, and fps is reported up
  * to the freetunes toolbar instead of a footer under the screen.
  */
-export default function ValeriaViewer({ wsUrl, onFps, onConn }: {
+export default function ValeriaViewer({
+  wsUrl,
+  onFps,
+  onConn,
+}: {
   wsUrl: string;
   onFps: (fps: number | null) => void;
   onConn: (c: ValeriaConn) => void;
@@ -61,7 +65,11 @@ export default function ValeriaViewer({ wsUrl, onFps, onConn }: {
 
     function closeDecoder() {
       if (decoder) {
-        try { decoder.close(); } catch { /* already closed */ }
+        try {
+          decoder.close();
+        } catch {
+          /* already closed */
+        }
         decoder = null;
       }
       configured = false;
@@ -91,11 +99,13 @@ export default function ValeriaViewer({ wsUrl, onFps, onConn }: {
     function feed(bytes: Uint8Array) {
       if (!configured || !decoder) return; // discarding pre-config bytes
       try {
-        decoder.decode(new EncodedVideoChunk({
-          type: hasIdr(bytes) ? 'key' : 'delta',
-          timestamp: ts,
-          data: bytes,
-        }));
+        decoder.decode(
+          new EncodedVideoChunk({
+            type: hasIdr(bytes) ? 'key' : 'delta',
+            timestamp: ts,
+            data: bytes,
+          })
+        );
       } catch {
         // a torn chunk mid-GOP: the next keyframe resyncs by itself
       }
@@ -114,7 +124,9 @@ export default function ValeriaViewer({ wsUrl, onFps, onConn }: {
       }
       ws = sock;
       sock.binaryType = 'arraybuffer';
-      sock.onopen = () => { if (!dead) cb.current.onConn('stream'); };
+      sock.onopen = () => {
+        if (!dead) cb.current.onConn('stream');
+      };
       sock.onclose = () => {
         closeDecoder();
         if (dead) return;
@@ -151,7 +163,11 @@ export default function ValeriaViewer({ wsUrl, onFps, onConn }: {
       dead = true;
       if (fpsTimer) clearInterval(fpsTimer);
       if (retryTimer) clearTimeout(retryTimer);
-      try { ws?.close(); } catch { /* gone already */ }
+      try {
+        ws?.close();
+      } catch {
+        /* gone already */
+      }
       closeDecoder();
     };
   }, [wsUrl]);
@@ -159,10 +175,12 @@ export default function ValeriaViewer({ wsUrl, onFps, onConn }: {
   if (unsupported) {
     return (
       <div className="ft-screen-hd ft-valeria-fallback" role="status">
-        WebCodecs is unavailable — open freetunes in Chrome 94+, Edge 94+,
-        Safari 16.4+, or Firefox 130+ for the QuickTime picture.
+        WebCodecs is unavailable — open freetunes in Chrome 94+, Edge 94+, Safari 16.4+, or Firefox 130+ for
+        the QuickTime picture.
       </div>
     );
   }
-  return <canvas ref={canvasRef} className="ft-screen-hd" aria-label="Live iPhone screen over QuickTime USB" />;
+  return (
+    <canvas ref={canvasRef} className="ft-screen-hd" aria-label="Live iPhone screen over QuickTime USB" />
+  );
 }

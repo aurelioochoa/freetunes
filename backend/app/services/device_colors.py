@@ -11,10 +11,13 @@ lockdownd exposes up to four root keys (readable via
   on some iOS versions (decimal or ``0x…`` string from ideviceinfo).
 
 Strategy: prefer the enclosure RGB (exact hex, no table needed), then the
-front RGB, then a small curated (ProductType, int) table built only from
-sourced observations, then plain named colors (``black``, ``midnight``…).
-Anything unrecognized resolves to ``("", "")`` so the UI hides the chip
-instead of guessing wrong.
+enclosure key read as a name or a (ProductType, int) id, then the front key
+the same way, and only then the front RGB. The front RGB ranks last on
+purpose: it is the *bezel* colour, and on older iOS it is a generic value
+rather than the finish people recognise — a black iPhone 4 reports
+``DeviceRGBColor`` 3881788 (``0x3b3b3c`` "space gray") alongside the
+authoritative ``DeviceColor=black``. Anything unrecognized resolves to
+``("", "")`` so the UI hides the chip instead of guessing wrong.
 """
 
 from __future__ import annotations
@@ -96,6 +99,30 @@ def _expand_short_hex(hex3: str) -> str:
     return "#" + "".join(c * 2 for c in hex3.lower())
 
 
+def _name_key(raw: object) -> str:
+    """``NAMED_HEX`` key for a lockdown colour string, or "" when it isn't one.
+
+    Separates a marketing name from a numeric colour value: ``"midnight"``
+    and ``"(PRODUCT)RED"`` are names, ``"1"`` is a per-model id and
+    ``"3881788"`` is an RGB integer.
+    """
+    lowered = str(raw or "").strip().lower()
+    if lowered in NAMED_HEX:
+        return lowered
+    # Strip a marketing prefix users sometimes paste, e.g. "(PRODUCT)RED".
+    if lowered.startswith("(") and ")" in lowered:
+        short = lowered.split(")", 1)[1].strip()
+        if short in NAMED_HEX:
+            return short
+    return ""
+
+
+def _display_name(key: str) -> str:
+    """Chip label for a ``NAMED_HEX`` key: title-cased, "(PRODUCT)RED" kept."""
+    label = key.title()
+    return "(PRODUCT)RED" if label == "Product Red" else label
+
+
 def normalize_hex_color(raw: str) -> str:
     """Normalize any lockdown color value to lowercase ``#rrggbb`` or ``""``.
 
@@ -113,14 +140,9 @@ def normalize_hex_color(raw: str) -> str:
         if len(h) == 4:  # #rgb
             return _expand_short_hex(h[1:])
         return h
-    lowered = s.lower()
-    if lowered in NAMED_HEX:
-        return NAMED_HEX[lowered]
-    # Strip a marketing prefix users sometimes paste, e.g. "(PRODUCT)RED".
-    if lowered.startswith("(") and ")" in lowered:
-        short = lowered.split(")", 1)[1].strip()
-        if short in NAMED_HEX:
-            return NAMED_HEX[short]
+    key = _name_key(s)
+    if key:
+        return NAMED_HEX[key]
     # RGB integer: decimal ("16711680") or hex ("0xFF0000", "ff0000").
     candidate = s
     base = 10
@@ -159,9 +181,10 @@ def resolve_device_color(
 ) -> tuple[str, str]:
     """Resolve lockdown color keys to ``(name, hex)``; ``("", "")`` = unknown.
 
-    Preference: enclosure RGB → front RGB → (ProductType, id) table →
-    named color strings. Enclosure (back/frame) is what users recognize as
-    "the iPhone color"; the front is usually just black/white bezel.
+    Preference: enclosure RGB → enclosure name/id → front name/id → front
+    RGB. Enclosure (back/frame) is what users recognise as "the iPhone
+    color"; the front is usually just the black/white bezel, which is why
+    its RGB only breaks a tie that nothing else resolved.
     """
     product = (product_type or "").strip()
     enclosure_hex = normalize_hex_color(enclosure_rgb)
@@ -170,27 +193,21 @@ def resolve_device_color(
         if code is not None and (product, code) in INT_COLORS:
             return INT_COLORS[(product, code)]
         return ("", enclosure_hex)
+    # Enclosure first, then front; each read as a name before an int id, so
+    # a mixed pair (enclosure id + front name) still trusts the enclosure.
+    for raw in (enclosure, front):
+        if not raw or not str(raw).strip():
+            continue
+        key = _name_key(raw)
+        if key:
+            return (_display_name(key), NAMED_HEX[key])
+        code = _parse_id(str(raw).strip())
+        if code is not None and (product, code) in INT_COLORS:
+            return INT_COLORS[(product, code)]
     front_hex = normalize_hex_color(rgb)
     if front_hex:
         code = _parse_id(front)
         if code is not None and (product, code) in INT_COLORS:
             return INT_COLORS[(product, code)]
         return ("", front_hex)
-    for raw in (enclosure, front):
-        if not raw or not str(raw).strip():
-            continue
-        code = _parse_id(str(raw))
-        if code is not None and (product, code) in INT_COLORS:
-            return INT_COLORS[(product, code)]
-        named = normalize_hex_color(str(raw))
-        if named:
-            label = str(raw).strip()
-            # Title-case plain names for the chip ("midnight" -> "Midnight").
-            if label.lower() in NAMED_HEX and len(label) < 24:
-                label = label.strip().title()
-                if label.lower() == "product red":
-                    label = "(PRODUCT)RED"
-            else:
-                label = ""
-            return (label, named)
     return ("", "")

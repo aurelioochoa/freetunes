@@ -50,7 +50,18 @@ export const CAROUSEL_SLIDES: { id: string; models: DeviceModel[] }[] = (() => {
   return slides;
 })();
 
-export default function DeviceHeader({ target, appName, model, device, onSync, busy, showTrust, pairing, onPair, artPinned }: {
+export default function DeviceHeader({
+  target,
+  appName,
+  model,
+  device,
+  onSync,
+  busy,
+  showTrust,
+  pairing,
+  onPair,
+  artPinned,
+}: {
   target: string;
   appName: string;
   model: DeviceModel;
@@ -92,8 +103,12 @@ export default function DeviceHeader({ target, appName, model, device, onSync, b
   }, [model.id, showCarousel]);
   useEffect(() => {
     if (!showCarousel) return;
-    if (typeof window !== 'undefined' && typeof window.matchMedia === 'function'
-      && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    )
+      return;
     const t = window.setInterval(() => {
       setCarousel((i) => (i + 1) % CAROUSEL_SLIDES.length);
     }, 2800);
@@ -109,86 +124,129 @@ export default function DeviceHeader({ target, appName, model, device, onSync, b
   // frame, following the live iPhone when one is connected.
   const miniContour = contourForModel(device?.model_id || model.id);
   const miniSrc = CONTOUR_MINI[miniContour];
-  const connectedModel = !absent
-    ? DEVICE_MODELS.find((m) => m.id === device?.model_id)
-    : undefined;
+  const connectedModel = !absent ? DEVICE_MODELS.find((m) => m.id === device?.model_id) : undefined;
   const connectedSrc = connectedModel?.svg ?? miniSrc;
   // Pinned but unplugged: show the exact picked render, never the carousel.
-  const staticSrc = absent ? (model.svg || miniSrc) : connectedSrc;
+  const staticSrc = absent ? model.svg || miniSrc : connectedSrc;
   const staticModelId = absent ? model.id : (connectedModel?.id ?? device?.model_id ?? model.id);
-  const subtitle = device && device.udid
-    ? `${modelName}${device.ios_version !== 'unknown' ? ` · iOS ${device.ios_version}` : ''}${appName ? ` · Plays in ${appName}` : ''}`
-    : `${displayModel.screen} · ${displayModel.unlock}${appName ? ` · Plays in: ${appName}` : ''}`;
+  const subtitle =
+    device && device.udid
+      ? `${modelName}${device.ios_version !== 'unknown' ? ` · iOS ${device.ios_version}` : ''}${appName ? ` · Plays in ${appName}` : ''}`
+      : `${displayModel.screen} · ${displayModel.unlock}${appName ? ` · Plays in: ${appName}` : ''}`;
 
   return (
-    <div className="ft-header" data-color={finishHex ? '1' : undefined}
-      style={finishHex ? ({ '--device-color': finishHex } as CSSProperties) : undefined}>
-      <div className={`ft-device${showCarousel ? ' is-carousel' : ''}${isDuoSlide ? ' is-duo' : ''}`} data-trust={trust} title={
-        trust === 'trusted' ? 'iPhone connected and trusted'
-        : trust === 'untrusted' ? 'iPhone found — tap Trust on the phone'
-        : artPinned ? `Pinned to ${model.name} — change in Settings → Device Art`
-        : 'No iPhone detected — showing the supported lineup'
-      }>
+    <div
+      className="ft-header"
+      data-color={finishHex ? '1' : undefined}
+      style={finishHex ? ({ '--device-color': finishHex } as CSSProperties) : undefined}
+    >
+      <div
+        className={`ft-device${showCarousel ? ' is-carousel' : ''}${isDuoSlide ? ' is-duo' : ''}`}
+        data-trust={trust}
+        data-model={showCarousel ? undefined : staticModelId}
+        title={
+          trust === 'trusted'
+            ? 'iPhone connected and trusted'
+            : trust === 'untrusted'
+              ? 'iPhone found — tap Trust on the phone'
+              : artPinned
+                ? `Pinned to ${model.name} — change in Settings → Device Art`
+                : 'No iPhone detected — showing the supported lineup'
+        }
+      >
         {showCarousel ? (
-          <div className="ft-carousel" role="img" aria-roledescription="carousel"
+          <div
+            className="ft-carousel"
+            role="img"
+            aria-roledescription="carousel"
             aria-label={`iPhone lineup — ${activeSlide.models.map((m) => m.name).join(' + ')}`}
-            title="No iPhone detected — showing the supported lineup">
+            title="No iPhone detected — showing the supported lineup"
+          >
             {CAROUSEL_SLIDES.map((s, i) => {
               const active = i === carousel % CAROUSEL_SLIDES.length;
               return (
-                <div key={s.id}
+                <div
+                  key={s.id}
                   className={`ft-slide${s.models.length > 1 ? ' is-duo-pair' : ''}${active ? ' is-active' : ''}`}
-                  aria-hidden={!active}>
+                  aria-hidden={!active}
+                >
                   {s.models.map((m) => (
-                    <img key={m.id} src={m.svg} alt={active ? `${m.name} contour` : ''}
-                      aria-hidden={!active} data-model={m.id} data-contour={contourForModel(m.id)}
-                      draggable={false} loading={active ? 'eager' : 'lazy'} />
+                    <img
+                      key={m.id}
+                      src={m.svg}
+                      alt={active ? `${m.name} contour` : ''}
+                      aria-hidden={!active}
+                      data-model={m.id}
+                      data-contour={contourForModel(m.id)}
+                      draggable={false}
+                      loading={active ? 'eager' : 'lazy'}
+                    />
                   ))}
                 </div>
               );
             })}
           </div>
         ) : (
-          <img src={staticSrc} alt={`${modelName} contour`}
+          <img
+            src={staticSrc}
+            alt={`${modelName} contour`}
             data-model={staticModelId}
-            data-contour={miniContour} />
+            data-contour={miniContour}
+          />
         )}
         {!absent && <span className={`ft-status-dot ${trust}`} aria-hidden="true" />}
-        <span className="ft-sr-only" aria-live="polite">{showCarousel ? activeSlide.models.map((m) => m.name).join(' + ') : ''}</span>
+        <span className="ft-sr-only" aria-live="polite">
+          {showCarousel ? activeSlide.models.map((m) => m.name).join(' + ') : ''}
+        </span>
       </div>
       <div className="ft-titleblock">
         <h1>{device?.name || displayModel.name}</h1>
         <p>{subtitle}</p>
         <div className="ft-chips">
           {trust === 'trusted' && (
-            <span className="ft-chip is-trusted" title="This computer is paired — sync and file access work">Trusted ✓</span>
+            <span className="ft-chip is-trusted" title="This computer is paired — sync and file access work">
+              Trusted ✓
+            </span>
           )}
           {trust === 'untrusted' && (
-            <span className="ft-chip is-untrusted" title="Pairing missing — tap Trust on the phone">Not trusted</span>
+            <span className="ft-chip is-untrusted" title="Pairing missing — tap Trust on the phone">
+              Not trusted
+            </span>
           )}
           {device?.product_type && (
             <>
               {friendly && (
-                <span className="ft-chip is-model" title="The name on the box — what Apple sells it as">{friendly}</span>
+                <span className="ft-chip is-model" title="The name on the box — what Apple sells it as">
+                  {friendly}
+                </span>
               )}
-              <span className="ft-chip is-techid"
-                title="Apple's internal hardware ID for this exact model. Firmware sites list builds under this ID — e.g. iPhone14,5 is the regular iPhone 13.">
+              <span
+                className="ft-chip is-techid"
+                title="Apple's internal hardware ID for this exact model. Firmware sites list builds under this ID — e.g. iPhone14,5 is the regular iPhone 13."
+              >
                 {device.product_type}
               </span>
             </>
           )}
           {finishHex && (
-            <span className="ft-chip is-color"
-              title={finishName
-                ? `Hardware finish, live from your iPhone: ${finishName}`
-                : 'Hardware finish, live from your iPhone'}
-              aria-label={finishName ? `iPhone color: ${finishName}` : 'iPhone color'}>
+            <span
+              className="ft-chip is-color"
+              title={
+                finishName
+                  ? `Hardware finish, live from your iPhone: ${finishName}`
+                  : 'Hardware finish, live from your iPhone'
+              }
+              aria-label={finishName ? `iPhone color: ${finishName}` : 'iPhone color'}
+            >
               <i className="ft-color-dot" style={{ background: finishHex }} aria-hidden="true" />
               {finishName || 'iPhone color'}
             </span>
           )}
           {batt && device && (
-            <span className={`ft-chip${charging ? ' charging' : ''}`} title="Battery status, live from your iPhone">
+            <span
+              className={`ft-chip${charging ? ' charging' : ''}`}
+              title="Battery status, live from your iPhone"
+            >
               <span aria-hidden="true">{charging ? '⚡' : '🔋'}</span> {batt}
               <span className="ft-meter" aria-hidden="true">
                 <i style={{ width: `${Math.max(0, Math.min(100, device.battery_pct))}%` }} />
@@ -206,27 +264,29 @@ export default function DeviceHeader({ target, appName, model, device, onSync, b
         </div>
       </div>
       {!absent && (
-      <div className="ft-actions">
-        {showTrust && (
-          <button
-            className="ft-trust-btn"
-            disabled={pairing || !device || trust === 'trusted'}
-            onClick={onPair}
-            title={trust === 'trusted'
-              ? 'This iPhone already trusts this computer — nothing to do'
-              : device
-                ? "Ask the iPhone to show the 'Trust This Computer?' prompt"
-                : 'Plug in your iPhone first — then this asks it to show the Trust prompt'}
-            aria-label="Ask iPhone to trust this computer"
-            aria-disabled={pairing || !device || trust === 'trusted'}
-          >
-            {pairing ? 'Waiting for Trust…' : trust === 'trusted' ? 'Trusted ✓' : 'Ask iPhone to Trust'}
+        <div className="ft-actions">
+          {showTrust && (
+            <button
+              className="ft-trust-btn"
+              disabled={pairing || !device || trust === 'trusted'}
+              onClick={onPair}
+              title={
+                trust === 'trusted'
+                  ? 'This iPhone already trusts this computer — nothing to do'
+                  : device
+                    ? "Ask the iPhone to show the 'Trust This Computer?' prompt"
+                    : 'Plug in your iPhone first — then this asks it to show the Trust prompt'
+              }
+              aria-label="Ask iPhone to trust this computer"
+              aria-disabled={pairing || !device || trust === 'trusted'}
+            >
+              {pairing ? 'Waiting for Trust…' : trust === 'trusted' ? 'Trusted ✓' : 'Ask iPhone to Trust'}
+            </button>
+          )}
+          <button className="ft-sync-btn" disabled={busy} onClick={onSync}>
+            {busy ? 'Syncing…' : 'Sync'}
           </button>
-        )}
-        <button className="ft-sync-btn" disabled={busy} onClick={onSync}>
-          {busy ? 'Syncing…' : 'Sync'}
-        </button>
-      </div>
+        </div>
       )}
     </div>
   );

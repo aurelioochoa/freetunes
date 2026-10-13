@@ -90,12 +90,17 @@ help: ## List the available targets
 
 PORT ?= 8000
 UI_PORT ?= 5173
+# The port the daemon binds. Exported to the dev daemons so uvicorn, the
+# vite dev-server proxy (frontend/vite.config.ts) and the UI's displayed
+# backend URL cannot drift apart. Override with `make dev PORT=8100`.
+BACKEND_PORT ?= $(PORT)
 FREETUNES_MOCK ?= 0
 FREETUNES_LOG_LEVEL ?= info
 
 PY      := backend/.venv/bin/python
 PIP     := backend/.venv/bin/pip
 UVICORN := backend/.venv/bin/uvicorn
+RUFF    := backend/.venv/bin/ruff
 
 ##@ Setup
 .PHONY: setup
@@ -104,7 +109,7 @@ setup: install-backend install-frontend ## First run on a fresh clone: dependenc
 ##@ Development
 .PHONY: dev
 dev: ## The fast iteration loop: backend :8000 + UI :5173 with live reload
-	FREETUNES_MOCK=$(FREETUNES_MOCK) ./scripts/dev.sh
+	BACKEND_PORT=$(BACKEND_PORT) UI_PORT=$(UI_PORT) FREETUNES_MOCK=$(FREETUNES_MOCK) ./scripts/dev.sh
 
 .PHONY: build
 build: ## Produce the production artifact (frontend dist)
@@ -112,7 +117,7 @@ build: ## Produce the production artifact (frontend dist)
 
 .PHONY: run
 run: ## Serve the production build: backend plus frontend preview
-	(cd backend && FREETUNES_MOCK=$(FREETUNES_MOCK) .venv/bin/uvicorn app.main:app --host 127.0.0.1 --port $(PORT) --timeout-graceful-shutdown 5) & \
+	(cd backend && BACKEND_PORT=$(BACKEND_PORT) FREETUNES_MOCK=$(FREETUNES_MOCK) .venv/bin/uvicorn app.main:app --host 127.0.0.1 --port $(BACKEND_PORT) --timeout-graceful-shutdown 5) & \
 	(cd frontend && pnpm exec vite preview --host 127.0.0.1 --port $(UI_PORT)) & \
 	wait
 
@@ -122,14 +127,15 @@ test: ## Run the backend pytest suite
 	$(PY) -m pytest -q backend
 
 .PHONY: check
-check: test check-frontend ## Fast gate: pytest plus frontend typecheck
+check: test lint check-frontend ## Fast gate: pytest, lint, frontend typecheck
 
 .PHONY: verify
 verify: check build ## Full gate: check, then a production build
 
 .PHONY: fmt
-fmt: ## Format the tree in place
-	$(call NA,'No formatter configured: ruff/black/prettier are not in backend/requirements.txt or frontend/package.json.')
+fmt: ## Format the tree in place (ruff fixes + prettier)
+	$(RUFF) check --fix backend
+	cd frontend && pnpm exec prettier --write "src/**/*.{ts,tsx,css}" index.html
 
 ##@ Cleaning
 .PHONY: clean
@@ -142,7 +148,7 @@ distclean: clean ## clean, plus installed dependencies (.venv, node_modules)
 	rm -rf backend/.venv frontend/node_modules
 
 ##@ Project
-.PHONY: install-backend install-frontend dev-backend dev-frontend check-backend check-frontend
+.PHONY: install-backend install-frontend dev-backend dev-frontend check-backend check-frontend lint coverage
 install-backend: ## Create backend .venv and install Python deps
 	python3 -m venv backend/.venv
 	$(PIP) install -q -r backend/requirements.txt
@@ -151,10 +157,10 @@ install-frontend: ## Install frontend JS deps
 	cd frontend && pnpm approve-builds esbuild && pnpm install
 
 dev-backend: ## Run FastAPI with live reload on :8000 (FREETUNES_MOCK=1 forces mock)
-	cd backend && FREETUNES_MOCK=$(FREETUNES_MOCK) .venv/bin/uvicorn app.main:app --host 127.0.0.1 --port $(PORT) --reload --log-level $(FREETUNES_LOG_LEVEL) --timeout-graceful-shutdown 5
+	cd backend && BACKEND_PORT=$(BACKEND_PORT) FREETUNES_MOCK=$(FREETUNES_MOCK) .venv/bin/uvicorn app.main:app --host 127.0.0.1 --port $(BACKEND_PORT) --reload --log-level $(FREETUNES_LOG_LEVEL) --timeout-graceful-shutdown 5
 
 dev-frontend: ## Run the Vite UI with live reload on :5173
-	cd frontend && pnpm dev -- --host 127.0.0.1 --port $(UI_PORT)
+	cd frontend && BACKEND_PORT=$(BACKEND_PORT) pnpm exec vite --host 127.0.0.1 --port $(UI_PORT)
 
 check-backend: ## Run the backend pytest suite (same as make test)
 	$(PY) -m pytest -q backend
@@ -162,9 +168,20 @@ check-backend: ## Run the backend pytest suite (same as make test)
 check-frontend: ## Typecheck the frontend (tsc --noEmit)
 	cd frontend && pnpm exec tsc --noEmit
 
+lint: ## Lint without writing: ruff check + prettier --check (make fmt fixes)
+	$(RUFF) check backend
+	cd frontend && pnpm exec prettier --check "src/**/*.{ts,tsx,css}" index.html
+
+coverage: ## Backend pytest with a line-coverage report for backend/app
+	cd backend && .venv/bin/python -m pytest -q --cov=app --cov-report=term-missing:skip-covered
+
 .PHONY: setup-valeria-linux
 setup-valeria-linux: ## Linux one-time USB setup for QuickTime (usbmuxd fork, needs sudo)
 	bash scripts/setup-valeria-linux.sh
+
+.PHONY: docker-build
+docker-build: ## Build the single-port Docker image (API + UI on :8000)
+	docker build -t freetunes .
 
 # ─── Compatibility aliases ───────────────────────────────────────────────────
 # Any name the standard renamed, kept working because the docs still use it.

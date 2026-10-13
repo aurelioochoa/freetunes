@@ -6,7 +6,19 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
 from .logging_setup import POLLING_PATH_PREFIXES, get_logger, setup_logging
-from .routers import apps, backup, devices, diagnostics, files, firmware, library, screen, sync, toolbox
+from .routers import (
+    apps,
+    backup,
+    devices,
+    diagnostics,
+    files,
+    firmware,
+    library,
+    native,
+    screen,
+    sync,
+    toolbox,
+)
 from .services.screen import begin_shutdown
 
 setup_logging()
@@ -19,8 +31,9 @@ def _is_polling_success(path: str, status: int) -> bool:
 
 @asynccontextmanager
 async def _lifespan(app: FastAPI):
-    log.info("backend up mock=%s http://127.0.0.1:8000 ui=http://127.0.0.1:5173",
-             os.environ.get("FREETUNES_MOCK", "0"))
+    log.info("backend up mock=%s http://127.0.0.1:%s ui=http://127.0.0.1:5173",
+             os.environ.get("FREETUNES_MOCK", "0"),
+             os.environ.get("BACKEND_PORT", "8000"))
     yield
     # Release the MJPEG streams so shutdown (and every --reload) can
     # finish: uvicorn waits on in-flight responses, and a live <img>
@@ -44,6 +57,7 @@ def create_app() -> FastAPI:
     app.include_router(apps.router)
     app.include_router(library.router)
     app.include_router(sync.router)
+    app.include_router(native.router)
     app.include_router(backup.router)
     app.include_router(files.router)
     app.include_router(diagnostics.router)
@@ -78,7 +92,49 @@ def create_app() -> FastAPI:
     def health() -> dict:
         return {"ok": True, "service": "freetunes", "mock": True}
 
+    _mount_frontend_dist(app)
+
     return app
+
+
+def _frontend_dist_dir() -> str | None:
+    """Local `frontend/dist` when present (Docker single-port + `make run`)."""
+    here = os.path.dirname(__file__)
+    candidate = os.path.abspath(os.path.join(here, "..", "..", "frontend", "dist"))
+    if os.path.isfile(os.path.join(candidate, "index.html")):
+        return candidate
+    return None
+
+
+def _mount_frontend_dist(app: FastAPI) -> None:
+    dist = _frontend_dist_dir()
+    if not dist:
+        return
+    try:
+        from fastapi.responses import FileResponse
+        from fastapi.staticfiles import StaticFiles
+    except ImportError:
+        return
+    app.mount("/assets", StaticFiles(directory=os.path.join(dist, "assets")), name="ui-assets")
+
+    @app.get("/", include_in_schema=False)
+    def _ui_index() -> FileResponse:
+        return FileResponse(os.path.join(dist, "index.html"))
+
+    @app.get("/{path:path}", include_in_schema=False)
+    def _ui_fallback(path: str):
+        # API routes already matched above; only serve files that exist,
+        # otherwise fall back to the SPA shell. Never shadow /health etc.
+        if path.startswith(("health", "devices", "apps", "library", "sync",
+                            "backup", "files", "photos", "storage",
+                            "diagnostics", "tools", "firmware", "flash", "native",
+                            "screen", "assets", "docs", "openapi", "redoc")):
+            from fastapi import HTTPException
+            raise HTTPException(status_code=404)
+        local = os.path.join(dist, path)
+        if path and os.path.isfile(local):
+            return FileResponse(local)
+        return FileResponse(os.path.join(dist, "index.html"))
 
 
 app = create_app()

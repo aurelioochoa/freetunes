@@ -10,6 +10,7 @@ client = TestClient(create_app())
 
 def _tiny_jpg() -> bytes:
     from io import BytesIO
+
     from PIL import Image as PILImage
     buf = BytesIO()
     PILImage.new("RGB", (64, 48), (10, 120, 200)).save(buf, "JPEG")
@@ -60,15 +61,16 @@ def test_from_device_validates_and_needs_real_pull():
 
 
 def test_from_device_success_with_stub_runner(tmp_path, monkeypatch):
-    from app.services.files import FileBrowser
     import app.routers.toolbox as router_mod
+    from app.services.files import FileBrowser
     monkeypatch.setenv("FREETUNES_CACHE", str(tmp_path))
     payload = _tiny_jpg()
 
     class Runner:
         def run(self, *args: str, timeout: int = 15, stdin: str | None = None):
-            from app.services.devices import Completed
             from pathlib import Path as P
+
+            from app.services.devices import Completed
             dest = (stdin or "").split('"')[-2]
             P(dest).write_bytes(payload)
             return Completed(0, "", "")

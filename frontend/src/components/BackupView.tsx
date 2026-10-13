@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api, type BackupInfo, type BackupRecord } from '../api';
+import SlideToConfirm from './SlideToConfirm';
 
 function fmtBytes(size: number): string {
   if (!size || size <= 0) return '—';
@@ -7,7 +8,10 @@ function fmtBytes(size: number): string {
   const units = ['KB', 'MB', 'GB', 'TB'];
   let v = size / 1024;
   let u = 0;
-  while (v >= 1024 && u < units.length - 1) { v /= 1024; u++; }
+  while (v >= 1024 && u < units.length - 1) {
+    v /= 1024;
+    u++;
+  }
   return `${v >= 100 ? Math.round(v) : v.toFixed(1)} ${units[u]}`;
 }
 
@@ -34,7 +38,10 @@ export default function BackupView({ udid }: { udid: string }) {
   const [info, setInfo] = useState<BackupInfo | null>(null);
   const [history, setHistory] = useState<BackupRecord[]>([]);
   const [files, setFiles] = useState<{ filename: string; size: string }[]>([]);
-  const [msg, setMsg] = useState<Msg>({ kind: 'info', text: 'Whole-iPhone backup via idevicebackup2 (FOSS). Nothing leaves this computer.' });
+  const [msg, setMsg] = useState<Msg>({
+    kind: 'info',
+    text: 'Whole-iPhone backup via idevicebackup2 (FOSS). Nothing leaves this computer.',
+  });
   const [busy, setBusy] = useState<'backup' | 'restore' | 'verify' | 'delete' | 'encrypt' | null>(null);
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
   const [full, setFull] = useState(true);
@@ -44,6 +51,14 @@ export default function BackupView({ udid }: { udid: string }) {
   const [optSystem, setOptSystem] = useState(false);
   const [optSettings, setOptSettings] = useState(false);
   const [optSkipApps, setOptSkipApps] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [snoozed, setSnoozed] = useState(() => {
+    try {
+      return localStorage.getItem('freetunes-backup-snooze') === '1';
+    } catch {
+      return false;
+    }
+  });
 
   const load = useCallback(async () => {
     if (!udid) {
@@ -69,13 +84,13 @@ export default function BackupView({ udid }: { udid: string }) {
     }
   }, [udid]);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    load();
+  }, [load]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const list = q
-      ? files.filter((f) => f.filename.toLowerCase().includes(q))
-      : files;
+    const list = q ? files.filter((f) => f.filename.toLowerCase().includes(q)) : files;
     return list.slice().sort((a, b) => a.filename.localeCompare(b.filename));
   }, [files, query]);
 
@@ -90,19 +105,47 @@ export default function BackupView({ udid }: { udid: string }) {
   }, [info, hasBackup]);
 
   async function runBackup() {
-    if (!udid) { setMsg({ kind: 'err', text: 'Plug in your iPhone first.' }); return; }
+    if (!udid) {
+      setMsg({ kind: 'err', text: 'Plug in your iPhone first.' });
+      return;
+    }
     setBusy('backup');
-    setMsg({ kind: 'info', text: `Backing up (${full ? 'full' : 'incremental'}) — keep the cable in, this can take a while…` });
+    setMsg({
+      kind: 'info',
+      text: `Backing up (${full ? 'full' : 'incremental'}) — keep the cable in, this can take a while…`,
+    });
     try {
-      const r = await api.backupRun(udid, full) as { ok: boolean; message?: string; output?: string; error?: string; hint?: string; elapsed_s?: number };
+      const r = (await api.backupRun(udid, full)) as {
+        ok: boolean;
+        message?: string;
+        output?: string;
+        error?: string;
+        hint?: string;
+        elapsed_s?: number;
+      };
       if (r.ok) {
-        setMsg({ kind: 'ok', text: `Backup finished${r.elapsed_s ? ` in ${Math.round(r.elapsed_s)}s` : ''}. Verify it below to be sure.` });
+        setMsg({
+          kind: 'ok',
+          text: `Backup finished${r.elapsed_s ? ` in ${Math.round(r.elapsed_s)}s` : ''}. Verify it below to be sure.`,
+        });
+        try {
+          localStorage.removeItem('freetunes-backup-snooze');
+        } catch {
+          /* noop */
+        }
+        setSnoozed(false);
       } else {
-        setMsg({ kind: 'err', text: `Backup not run: ${r.message ?? r.error ?? r.hint ?? 'tool unavailable in mock mode'}` });
+        setMsg({
+          kind: 'err',
+          text: `Backup not run: ${r.message ?? r.error ?? r.hint ?? 'tool unavailable in mock mode'}`,
+        });
       }
       await load();
-    } catch (e) { setMsg({ kind: 'err', text: `Backup failed: ${String(e)}` }); }
-    finally { setBusy(null); }
+    } catch (e) {
+      setMsg({ kind: 'err', text: `Backup failed: ${String(e)}` });
+    } finally {
+      setBusy(null);
+    }
   }
 
   async function verify() {
@@ -110,64 +153,90 @@ export default function BackupView({ udid }: { udid: string }) {
     setBusy('verify');
     try {
       const r = await api.backupVerify(udid);
-      setMsg(r.ok
-        ? { kind: 'ok', text: r.message ?? 'Backup looks complete.' }
-        : { kind: 'err', text: r.problems?.join(' ') ?? r.message ?? 'Verification failed.' });
+      setMsg(
+        r.ok
+          ? { kind: 'ok', text: r.message ?? 'Backup looks complete.' }
+          : { kind: 'err', text: r.problems?.join(' ') ?? r.message ?? 'Verification failed.' }
+      );
       await load();
-    } catch (e) { setMsg({ kind: 'err', text: `Verify failed: ${String(e)}` }); }
-    finally { setBusy(null); }
+    } catch (e) {
+      setMsg({ kind: 'err', text: `Verify failed: ${String(e)}` });
+    } finally {
+      setBusy(null);
+    }
   }
 
   async function toggleEncryption() {
     if (!udid) return;
     const next = !(info?.encrypted ?? false);
-    if (next && !window.confirm('Turn on backup encryption? You will need the BACKUP_PASSWORD to restore.')) return;
-    if (!next && !window.confirm('Turn OFF encryption? Unencrypted backups expose passwords and health data.')) return;
     setBusy('encrypt');
     try {
       const r = await api.backupEncryption(udid, next);
-      setMsg(r.ok
-        ? { kind: 'ok', text: `Encryption ${next ? 'on' : 'off'}.` }
-        : { kind: 'err', text: `Encryption not changed: ${r.message ?? r.hint ?? 'unavailable'}` });
+      setMsg(
+        r.ok
+          ? { kind: 'ok', text: `Encryption ${next ? 'on' : 'off'}.` }
+          : { kind: 'err', text: `Encryption not changed: ${r.message ?? r.hint ?? 'unavailable'}` }
+      );
       await load();
-    } catch (e) { setMsg({ kind: 'err', text: `Encryption failed: ${String(e)}` }); }
-    finally { setBusy(null); }
+    } catch (e) {
+      setMsg({ kind: 'err', text: `Encryption failed: ${String(e)}` });
+    } finally {
+      setBusy(null);
+    }
   }
 
   async function restore() {
     if (!udid) return;
-    const scope = [optSystem && 'system files', optSettings && 'settings', optSkipApps && 'skip apps'].filter(Boolean).join(', ') || 'user data';
-    if (!window.confirm(`Restore will overwrite ${scope} on the iPhone. The phone will reboot. Continue?`)) return;
     setBusy('restore');
     setMsg({ kind: 'info', text: 'Restoring — keep the cable in and do not touch the iPhone…' });
     try {
-      const r = await api.backupRestore(udid, { system: optSystem, settings: optSettings, skip_apps: optSkipApps }) as { ok: boolean; message?: string; error?: string };
-      setMsg(r.ok
-        ? { kind: 'ok', text: 'Restore finished — the iPhone will reboot.' }
-        : { kind: 'err', text: `Restore not run: ${r.message ?? r.error ?? 'unavailable'}` });
-    } catch (e) { setMsg({ kind: 'err', text: `Restore failed: ${String(e)}` }); }
-    finally { setBusy(null); }
+      const r = (await api.backupRestore(udid, {
+        system: optSystem,
+        settings: optSettings,
+        skip_apps: optSkipApps,
+      })) as { ok: boolean; message?: string; error?: string };
+      setMsg(
+        r.ok
+          ? { kind: 'ok', text: 'Restore finished — the iPhone will reboot.' }
+          : { kind: 'err', text: `Restore not run: ${r.message ?? r.error ?? 'unavailable'}` }
+      );
+    } catch (e) {
+      setMsg({ kind: 'err', text: `Restore failed: ${String(e)}` });
+    } finally {
+      setBusy(null);
+    }
   }
 
   async function remove() {
     if (!udid) return;
-    if (!window.confirm('Delete the local backup on THIS computer? The iPhone is untouched.')) return;
     setBusy('delete');
     try {
       const r = await api.backupDelete(udid);
-      setMsg(r.ok ? { kind: 'ok', text: r.message ?? 'Deleted.' } : { kind: 'err', text: r.message ?? 'Delete failed.' });
+      setMsg(
+        r.ok
+          ? { kind: 'ok', text: r.message ?? 'Deleted.' }
+          : { kind: 'err', text: r.message ?? 'Delete failed.' }
+      );
       await load();
-    } catch (e) { setMsg({ kind: 'err', text: `Delete failed: ${String(e)}` }); }
-    finally { setBusy(null); }
+    } catch (e) {
+      setMsg({ kind: 'err', text: `Delete failed: ${String(e)}` });
+    } finally {
+      setBusy(null);
+    }
   }
 
   if (!udid) {
     return (
       <div className="ft-backup">
-        <div className="ft-table"><div className="ft-empty">
-          <strong>Plug in your iPhone to back it up</strong>
-          <p>Whole-device backup over USB with idevicebackup2. Unlock the phone, tap Trust, then come back here.</p>
-        </div></div>
+        <div className="ft-table">
+          <div className="ft-empty">
+            <strong>Plug in your iPhone to back it up</strong>
+            <p>
+              Whole-device backup over USB with idevicebackup2. Unlock the phone, tap Trust, then come back
+              here.
+            </p>
+          </div>
+        </div>
       </div>
     );
   }
@@ -184,7 +253,9 @@ export default function BackupView({ udid }: { udid: string }) {
             <span className={`pill ${info?.encrypted ? 'push' : 'skip'}`}>
               {info?.encrypted ? 'Encrypted ✓' : 'Not encrypted'}
             </span>
-            {info?.available === false && <span className="ft-hint">tool offline — showing folder on disk</span>}
+            {info?.available === false && (
+              <span className="ft-hint">tool offline — showing folder on disk</span>
+            )}
           </div>
           <h2 className="ft-fw-title">
             {info?.last_backup ? `Last backup ${relTime(info.last_backup)}` : 'No backup yet'}
@@ -196,10 +267,24 @@ export default function BackupView({ udid }: { udid: string }) {
           </p>
           <div className="ft-diag-actions">
             <div className="ft-segment" role="tablist" aria-label="Backup type">
-              <button role="tab" aria-selected={full} className={full ? 'on' : ''}
-                onClick={() => setFull(true)} title="Full snapshot — slower, self-contained">Full</button>
-              <button role="tab" aria-selected={!full} className={!full ? 'on' : ''}
-                onClick={() => setFull(false)} title="Incremental — faster, needs the previous backup">Incremental</button>
+              <button
+                role="tab"
+                aria-selected={full}
+                className={full ? 'on' : ''}
+                onClick={() => setFull(true)}
+                title="Full snapshot — slower, self-contained"
+              >
+                Full
+              </button>
+              <button
+                role="tab"
+                aria-selected={!full}
+                className={!full ? 'on' : ''}
+                onClick={() => setFull(false)}
+                title="Incremental — faster, needs the previous backup"
+              >
+                Incremental
+              </button>
             </div>
             <button className="ft-sync-btn" disabled={busy !== null} onClick={runBackup}>
               {busy === 'backup' ? 'Backing up…' : 'Back up now'}
@@ -207,16 +292,36 @@ export default function BackupView({ udid }: { udid: string }) {
             <button className="ft-icon-btn" disabled={busy !== null} onClick={verify}>
               {busy === 'verify' ? 'Checking…' : 'Verify'}
             </button>
-            <button className="ft-icon-btn" disabled={busy !== null} onClick={load} aria-label="Refresh backup status">⟳</button>
+            <button
+              className="ft-icon-btn"
+              disabled={busy !== null}
+              onClick={load}
+              aria-label="Refresh backup status"
+            >
+              ⟳
+            </button>
           </div>
-          <p className={`ft-result${msg.kind === 'ok' ? ' ok' : msg.kind === 'err' ? ' err' : ''}`} role="status">
-            <span aria-hidden="true">{msg.kind === 'ok' ? '✓' : msg.kind === 'err' ? '!' : '·'}</span> {msg.text}
+          <p
+            className={`ft-result${msg.kind === 'ok' ? ' ok' : msg.kind === 'err' ? ' err' : ''}`}
+            role="status"
+          >
+            <span aria-hidden="true">{msg.kind === 'ok' ? '✓' : msg.kind === 'err' ? '!' : '·'}</span>{' '}
+            {msg.text}
           </p>
         </div>
         <dl className="ft-fw-stats">
-          <div><dt>Size on disk</dt><dd>{state === 'ready' ? fmtBytes(sizeBytes) : '…'}</dd></div>
-          <div><dt>Files</dt><dd>{info?.file_count ?? files.length}</dd></div>
-          <div><dt>Manifest</dt><dd style={{ fontSize: 13 }}>{info?.has_manifest ? 'present ✓' : 'missing'}</dd></div>
+          <div>
+            <dt>Size on disk</dt>
+            <dd>{state === 'ready' ? fmtBytes(sizeBytes) : '…'}</dd>
+          </div>
+          <div>
+            <dt>Files</dt>
+            <dd>{info?.file_count ?? files.length}</dd>
+          </div>
+          <div>
+            <dt>Manifest</dt>
+            <dd style={{ fontSize: 13 }}>{info?.has_manifest ? 'present ✓' : 'missing'}</dd>
+          </div>
         </dl>
       </section>
 
@@ -225,54 +330,155 @@ export default function BackupView({ udid }: { udid: string }) {
           <div className="ft-diag-card skeleton" style={{ minHeight: 160 }} />
         </div>
       ) : state === 'error' ? (
-        <div className="ft-table"><div className="ft-empty">
-          <strong>Could not load backup status</strong>
-          <p>Start the backend and reconnect, then retry.</p>
-          <button className="ft-sync-btn" onClick={load}>Retry</button>
-        </div></div>
+        <div className="ft-table">
+          <div className="ft-empty">
+            <strong>Could not load backup status</strong>
+            <p>Start the backend and reconnect, then retry.</p>
+            <button className="ft-sync-btn" onClick={load}>
+              Retry
+            </button>
+          </div>
+        </div>
       ) : (
         <>
           {/* Checklist + danger zone */}
           <div className="ft-backup-grid">
             <section className="ft-diag-card glass" aria-label="Before you start">
               <header className="ft-diag-head">
-                <div><h3>Before you start</h3><p>Three things that decide success.</p></div>
+                <div>
+                  <h3>Before you start</h3>
+                  <p>Three things that decide success.</p>
+                </div>
               </header>
               <ul className="ft-gates">
-                <li><span aria-hidden="true">{hasBackup ? '✓' : '·'}</span><span><strong>Cable & trust.</strong> USB, unlocked, Trust tapped — Wi-Fi sync is not supported.</span></li>
-                <li><span aria-hidden="true">{info?.encrypted ? '✓' : '!'}</span><span><strong>Encryption.</strong> {info?.encrypted ? 'On — passwords and Health are included.' : 'Off — turn it on to include passwords and Health data.'}</span></li>
-                <li><span aria-hidden="true">{info?.has_manifest ? '✓' : '·'}</span><span><strong>Space.</strong> Keep twice the iPhone's used storage free on this computer.</span></li>
+                <li>
+                  <span aria-hidden="true">{hasBackup ? '✓' : '·'}</span>
+                  <span>
+                    <strong>Cable & trust.</strong> USB, unlocked, Trust tapped — Wi-Fi sync is not supported.
+                  </span>
+                </li>
+                <li>
+                  <span aria-hidden="true">{info?.encrypted ? '✓' : '!'}</span>
+                  <span>
+                    <strong>Encryption.</strong>{' '}
+                    {info?.encrypted
+                      ? 'On — passwords and Health are included.'
+                      : 'Off — turn it on to include passwords and Health data.'}
+                  </span>
+                </li>
+                <li>
+                  <span aria-hidden="true">{info?.has_manifest ? '✓' : '·'}</span>
+                  <span>
+                    <strong>Space.</strong> Keep twice the iPhone's used storage free on this computer.
+                  </span>
+                </li>
               </ul>
               <div className="ft-diag-actions">
-                <button className="ft-icon-btn" disabled={busy !== null} onClick={toggleEncryption}>
-                  {busy === 'encrypt' ? 'Working…' : info?.encrypted ? 'Turn encryption off' : 'Turn encryption on'}
-                </button>
+                <SlideToConfirm
+                  label={info?.encrypted ? 'Slide to turn encryption off' : 'Slide to turn encryption on'}
+                  onConfirm={toggleEncryption}
+                  disabled={busy !== null}
+                />
                 <span className="ft-hint">Password via BACKUP_PASSWORD env — never typed here.</span>
               </div>
-              <p className="ft-mono ft-hint" title={info?.backup_dir ?? ''}>{info?.backup_dir ?? '—'}</p>
+              <p className="ft-mono ft-hint" title={info?.backup_dir ?? ''}>
+                {info?.backup_dir ?? '—'}{' '}
+                {info?.backup_dir && (
+                  <button
+                    className="ft-link-btn"
+                    onClick={() => {
+                      try {
+                        void navigator.clipboard.writeText(info.backup_dir ?? '');
+                        setCopied(true);
+                      } catch {
+                        /* noop */
+                      }
+                      setTimeout(() => setCopied(false), 2000);
+                    }}
+                  >
+                    {copied ? 'Copied ✓' : 'Copy path'}
+                  </button>
+                )}
+              </p>
+              <p className="ft-hint">
+                Weekly rhythm: full backup monthly, incremental weekly, Verify after each. Backups live only
+                on this computer.
+              </p>
+              {stale && hasBackup && !snoozed && (
+                <p className="ft-hint" role="status">
+                  This backup is stale (over 14 days old).{' '}
+                  <button
+                    className="ft-link-btn"
+                    onClick={() => {
+                      try {
+                        localStorage.setItem('freetunes-backup-snooze', '1');
+                      } catch {
+                        /* noop */
+                      }
+                      setSnoozed(true);
+                    }}
+                  >
+                    Remind me later
+                  </button>
+                </p>
+              )}
             </section>
 
             <section className="ft-diag-card glass" aria-label="Restore">
               <header className="ft-diag-head">
-                <div><h3>Restore</h3><p>Overwrites the iPhone. Backup first if unsure.</p></div>
-                <button className="ft-icon-btn" aria-expanded={restoreOpen} onClick={() => setRestoreOpen((o) => !o)}>
+                <div>
+                  <h3>Restore</h3>
+                  <p>Overwrites the iPhone. Backup first if unsure.</p>
+                </div>
+                <button
+                  className="ft-icon-btn"
+                  aria-expanded={restoreOpen}
+                  onClick={() => setRestoreOpen((o) => !o)}
+                >
                   {restoreOpen ? 'Hide options' : 'Options…'}
                 </button>
               </header>
               {restoreOpen && (
                 <div className="ft-restore-opts">
-                  <label><input type="checkbox" checked={optSystem} onChange={(e) => setOptSystem(e.target.checked)} /> System files <span className="ft-hint">(needs a matching iOS)</span></label>
-                  <label><input type="checkbox" checked={optSettings} onChange={(e) => setOptSettings(e.target.checked)} /> Settings</label>
-                  <label><input type="checkbox" checked={optSkipApps} onChange={(e) => setOptSkipApps(e.target.checked)} /> Skip apps <span className="ft-hint">(faster, reinstall later)</span></label>
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={optSystem}
+                      onChange={(e) => setOptSystem(e.target.checked)}
+                    />{' '}
+                    System files <span className="ft-hint">(needs a matching iOS)</span>
+                  </label>
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={optSettings}
+                      onChange={(e) => setOptSettings(e.target.checked)}
+                    />{' '}
+                    Settings
+                  </label>
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={optSkipApps}
+                      onChange={(e) => setOptSkipApps(e.target.checked)}
+                    />{' '}
+                    Skip apps <span className="ft-hint">(faster, reinstall later)</span>
+                  </label>
                 </div>
               )}
-              <div className="ft-diag-actions">
-                <button className="ft-icon-btn" disabled={busy !== null || !hasBackup} onClick={restore}>
-                  {busy === 'restore' ? 'Restoring…' : 'Restore…'}
-                </button>
-                <button className="ft-link" disabled={busy !== null} onClick={remove} style={{ color: '#c8102e' }}>
-                  {busy === 'delete' ? 'Deleting…' : 'Delete local backup'}
-                </button>
+              <div className="ft-diag-actions ft-danger-actions">
+                <SlideToConfirm
+                  label="Slide to restore"
+                  onConfirm={restore}
+                  disabled={busy !== null || !hasBackup}
+                  tone="danger"
+                />
+                <SlideToConfirm
+                  label="Slide to delete local backup"
+                  onConfirm={remove}
+                  disabled={busy !== null}
+                  tone="danger"
+                />
               </div>
               {!hasBackup && <p className="ft-hint">Nothing to restore yet — run a backup first.</p>}
             </section>
@@ -282,13 +488,21 @@ export default function BackupView({ udid }: { udid: string }) {
           {keyFiles.length > 0 && (
             <section className="ft-diag-card glass" aria-label="Backup manifest">
               <header className="ft-diag-head">
-                <div><h3>Backup manifest</h3><p>{keyFiles.length} key file{s(keyFiles.length)} — the restore reads these first.</p></div>
+                <div>
+                  <h3>Backup manifest</h3>
+                  <p>
+                    {keyFiles.length} key file{s(keyFiles.length)} — the restore reads these first.
+                  </p>
+                </div>
               </header>
               <div className="ft-keyfiles">
                 {keyFiles.map((k) => (
                   <div key={k.name} className="ft-keyfile" title={k.path}>
                     <strong className="ft-mono">{k.name}</strong>
-                    <span className="ft-hint">{fmtBytes(k.size_bytes)}{k.mtime ? ` · ${relTime(k.mtime)}` : ''}</span>
+                    <span className="ft-hint">
+                      {fmtBytes(k.size_bytes)}
+                      {k.mtime ? ` · ${relTime(k.mtime)}` : ''}
+                    </span>
                   </div>
                 ))}
               </div>
@@ -300,25 +514,49 @@ export default function BackupView({ udid }: { udid: string }) {
             <header className="ft-diag-head">
               <div>
                 <h3>Contents</h3>
-                <p role="status">{filtered.length === 0 ? 'No file list yet — run a backup first.' : `${filtered.length} file${filtered.length === 1 ? '' : 's'}${query ? ' match' : ''}`}</p>
+                <p role="status">
+                  {filtered.length === 0
+                    ? 'No file list yet — run a backup first.'
+                    : `${filtered.length} file${filtered.length === 1 ? '' : 's'}${query ? ' match' : ''}`}
+                </p>
               </div>
-              <button className="ft-icon-btn" onClick={load} aria-label="Refresh file list">⟳</button>
+              <button className="ft-icon-btn" onClick={load} aria-label="Refresh file list">
+                ⟳
+              </button>
             </header>
             <div className="ft-media-tools">
-              <input type="search" value={query} onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search backup files" aria-label="Search backup files" className="ft-search" />
+              <input
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search backup files"
+                aria-label="Search backup files"
+                className="ft-search"
+              />
             </div>
             {filtered.length === 0 ? (
-              <div className="ft-dup-empty">No backup file list yet — run a backup first. The folder above is where it will land.</div>
+              <div className="ft-dup-empty">
+                No backup file list yet — run a backup first. The folder above is where it will land.
+              </div>
             ) : (
               <>
                 <div className="ft-table flush" role="table" aria-label="Backup contents">
-                  <div className="ft-row head ft-row-backup" role="row"><div>File in backup</div><div>Size</div><div>Status</div></div>
+                  <div className="ft-row head ft-row-backup" role="row">
+                    <div>File in backup</div>
+                    <div>Size</div>
+                    <div>Status</div>
+                  </div>
                   {shown.map((f) => (
                     <div className="ft-row ft-row-backup" key={f.filename} role="row">
-                      <div className="ft-mono" title={f.filename}>{f.filename}</div>
-                      <div className="ft-mono ft-num">{/^\d+$/.test(f.size) ? fmtBytes(Number(f.size)) : (f.size || '—')}</div>
-                      <div><span className="pill push">saved</span></div>
+                      <div className="ft-mono" title={f.filename}>
+                        {f.filename}
+                      </div>
+                      <div className="ft-mono ft-num">
+                        {/^\d+$/.test(f.size) ? fmtBytes(Number(f.size)) : f.size || '—'}
+                      </div>
+                      <div>
+                        <span className="pill push">saved</span>
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -331,7 +569,10 @@ export default function BackupView({ udid }: { udid: string }) {
             )}
             <details className="ft-tech">
               <summary>Passwords stay safe</summary>
-              <p>Encryption passwords are read from the <code>BACKUP_PASSWORD</code> env var, never from the URL or command history. Restore needs the same password the backup was made with.</p>
+              <p>
+                Encryption passwords are read from the <code>BACKUP_PASSWORD</code> env var, never from the
+                URL or command history. Restore needs the same password the backup was made with.
+              </p>
             </details>
           </section>
         </>

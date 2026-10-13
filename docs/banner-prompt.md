@@ -1,29 +1,23 @@
-# freetunes banner prompt (ChatGPT)
+# freetunes banner generation
 
-Copy-paste into ChatGPT with image generation on:
+The replacement `banner.png` was generated with the built-in imagegen tool
+on 2026-10-13, then visually inspected and saved to this repository.
+It is a generated promotional image; the README screenshots are actual
+browser captures of the app with demo data.
 
+References: the previous banner for project identity, and
+`docs/screenshots/music.png` for the laptop display.
+
+## Final prompt
+
+```text
+Use case: product-mockup.
+Asset type: wide GitHub README banner, approximately 16:9 landscape.
+Primary request: regenerate the freetunes banner with a much more realistic photographic appearance.
+Input images: Image 1 is the old banner, reference only for the project name and dark blue brand; replace its flat vector scene completely. Image 2 is a real screenshot of the freetunes app, supporting insert reference for the laptop display.
+Scene: a real, elegant charcoal desktop in a softly lit home workstation. On the right, a brushed aluminum laptop and a midnight iPhone 13 connected by one plausible white USB-to-Lightning data cable. Both sit physically on the desk with realistic contact shadows. The laptop shows the supplied freetunes Music interface, preserving its dark sidebar, blue sync button and library rows in convincing perspective. Phone has realistic proportions, small notch and dark screen with subtle reflections, no invented app UI.
+Style: high-end editorial product photograph, believable materials, lightly textured desk, subtle glass reflections, natural side lighting, gentle blue ambient spill, true-to-life hardware, sharp subject with mild background depth of field. Understated rather than neon.
+Composition: wide hero banner, left 40% is clean dark negative space with large crisp lowercase white sans-serif title "freetunes" and underneath only "Your iPhone. Your computer." in smaller muted light-gray type. Right 60% holds the physical laptop, phone and cable. Generous padding, all hardware inside frame, clean photographic composition.
+Text verbatim: "freetunes" and "Your iPhone. Your computer." No other decorative badges, captions, small technology text, claims, watermark or logos. App screenshot text may remain only inside laptop screen.
+Avoid: cartoon, vector silhouettes, floating devices, glass cards, dot grids, neon gradients, extra cables, fake synchronization claims, malformed ports or keyboard.
 ```
-Widescreen 16:9 banner for an open-source app called "freetunes", 1600x900, dark modern Apple-style.
-
-Background: dark navy gradient from #0B0E1A (top-left) to #1A1B3A (bottom-right), subtle purple/blue glow spots, faint dot grid, clean and minimal, no photo, no people.
-
-Left side: rounded-square app icon, blue-to-purple gradient (#0A84FF to #BF5AF2), white music note symbol inside.
-
-Title text (large, white, bold, sans-serif): "freetunes"
-Subtitle text (smaller, light grey #AFB7D0): "FOSS web iTunes clone for iPhone"
-Under subtitle: thin accent line, blue segment + short purple segment.
-
-Below: 5 small dark pill badges with thin outline, white text:
-"Music → VLC", "Books → Readest", "Audiobooks → BookPlayer", "Backup", "Screen • Photos • Diagnostics"
-Each pill has a small blue dot on the left.
-
-Right side: dark glass card containing a minimal iPhone silhouette (black, rounded, small notch), inside it 3 short horizontal bars (blue, purple, mint green). Below the phone, white text "Preview → Sync" and smaller grey text "AFC File Sharing".
-
-Footer (small, muted grey): "FastAPI :8000 • Vite + React :5173 • USB via libimobiledevice" and second line "No iTunes • No Apple account • Nothing uploaded".
-
-Style: flat vector, crisp, high contrast, professional GitHub README banner, generous padding, no watermark.
-```
-
-Tip: ChatGPT often mangles small text — if it does, regenerate with
-`no text, background and icons only`, then overlay the exact text
-in the current banner style (see `docs/banner.png`).

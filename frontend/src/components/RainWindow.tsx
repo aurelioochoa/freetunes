@@ -2,18 +2,44 @@ import { useEffect, useRef, useState } from 'react';
 
 function motionReduced(): boolean {
   try {
-    if (typeof window !== 'undefined' && typeof window.matchMedia === 'function'
-      && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return true;
-  } catch { /* noop */ }
+    if (
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    )
+      return true;
+  } catch {
+    /* noop */
+  }
   try {
     if (document.documentElement.getAttribute('data-reduce-motion') === '1') return true;
-  } catch { /* noop */ }
+  } catch {
+    /* noop */
+  }
   return false;
 }
 
-interface Drop { x: number; y: number; r: number; a: number; ph: number }
-interface TrailPt { x: number; y: number; age: number }
-interface Runner { x: number; y: number; speed: number; r: number; w: number; ph: number; trail: TrailPt[] }
+interface Drop {
+  x: number;
+  y: number;
+  r: number;
+  a: number;
+  ph: number;
+}
+interface TrailPt {
+  x: number;
+  y: number;
+  age: number;
+}
+interface Runner {
+  x: number;
+  y: number;
+  speed: number;
+  r: number;
+  w: number;
+  ph: number;
+  trail: TrailPt[];
+}
 
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 const TRAIL_LIFE = 1.6;
@@ -92,9 +118,17 @@ export default function RainWindow() {
       bgBlur.height = sh;
       const bctx = bgBlur.getContext('2d');
       if (bctx) {
-        try { bctx.filter = 'blur(9px)'; } catch { /* older canvas */ }
+        try {
+          bctx.filter = 'blur(9px)';
+        } catch {
+          /* older canvas */
+        }
         bctx.drawImage(bgSharp, 0, 0);
-        try { bctx.filter = 'none'; } catch { /* older canvas */ }
+        try {
+          bctx.filter = 'none';
+        } catch {
+          /* older canvas */
+        }
       }
     }
 
@@ -106,7 +140,7 @@ export default function RainWindow() {
         r: rnd(2.2, 3.6),
         w: rnd(1.2, 2),
         ph: rnd(0, Math.PI * 2),
-        trail: []
+        trail: [],
       };
     }
 
@@ -126,14 +160,25 @@ export default function RainWindow() {
       sheen = ctx!.createLinearGradient(0, 0, w * 0.7, h);
       sheen.addColorStop(0, 'rgba(200,225,250,0.055)');
       sheen.addColorStop(0.5, 'rgba(200,225,250,0)');
-      vig = ctx!.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.35, w / 2, h / 2, Math.max(w, h) * 0.75);
+      vig = ctx!.createRadialGradient(
+        w / 2,
+        h / 2,
+        Math.min(w, h) * 0.35,
+        w / 2,
+        h / 2,
+        Math.max(w, h) * 0.75
+      );
       vig.addColorStop(0, 'rgba(0,0,0,0)');
       vig.addColorStop(1, 'rgba(0,0,0,0.45)');
 
       const area = w * h;
       const nDrop = Math.min(200, Math.max(50, Math.floor(area / 11000)));
       drops = Array.from({ length: nDrop }, () => ({
-        x: rnd(0, w), y: rnd(0, h), r: rnd(1, 3.4), a: rnd(0.5, 1), ph: rnd(0, Math.PI * 2)
+        x: rnd(0, w),
+        y: rnd(0, h),
+        r: rnd(1, 3.4),
+        a: rnd(0.5, 1),
+        ph: rnd(0, Math.PI * 2),
       }));
       const nRun = Math.min(14, Math.max(5, Math.floor(area / 130000)));
       runners = Array.from({ length: nRun }, () => spawnRunner(true));
@@ -177,7 +222,10 @@ export default function RainWindow() {
     let last = performance.now();
     function frame(now: number) {
       raf = requestAnimationFrame(frame);
-      if (document.hidden) { last = now; return; }
+      if (document.hidden) {
+        last = now;
+        return;
+      }
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
       const t = now / 1000;

@@ -23,7 +23,12 @@ interface GlassSelectProps {
  */
 export default function GlassSelect({ id, value, options, onChange, label, title }: GlassSelectProps) {
   const [open, setOpen] = useState(false);
-  const [focusIdx, setFocusIdx] = useState(() => Math.max(0, options.findIndex((o) => o.value === value)));
+  const [focusIdx, setFocusIdx] = useState(() =>
+    Math.max(
+      0,
+      options.findIndex((o) => o.value === value)
+    )
+  );
   const rootRef = useRef<HTMLDivElement | null>(null);
   const btnRef = useRef<HTMLButtonElement | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
@@ -33,7 +38,12 @@ export default function GlassSelect({ id, value, options, onChange, label, title
 
   useEffect(() => {
     if (!open) return;
-    setFocusIdx(Math.max(0, options.findIndex((o) => o.value === value)));
+    setFocusIdx(
+      Math.max(
+        0,
+        options.findIndex((o) => o.value === value)
+      )
+    );
     function onDoc(e: MouseEvent) {
       if (rootRef.current && !rootRef.current.contains(e.target as Node)) setOpen(false);
     }
@@ -57,7 +67,10 @@ export default function GlassSelect({ id, value, options, onChange, label, title
   }, [open]);
 
   useEffect(() => {
-    if (open) menuRef.current?.querySelector<HTMLElement>(`[data-option-index="${focusIdx}"]`)?.scrollIntoView({ block: 'nearest' });
+    if (open)
+      menuRef.current
+        ?.querySelector<HTMLElement>(`[data-option-index="${focusIdx}"]`)
+        ?.scrollIntoView({ block: 'nearest' });
   }, [open, focusIdx]);
 
   function choose(v: string) {
@@ -94,7 +107,9 @@ export default function GlassSelect({ id, value, options, onChange, label, title
 
   return (
     <div className="ft-pop" ref={rootRef}>
-      <span id={`${selectId}-label`} className="ft-sr-only">{label}</span>
+      <span id={`${selectId}-label`} className="ft-sr-only">
+        {label}
+      </span>
       {/* AT / no-JS fallback */}
       <select
         className="ft-sr-only"
@@ -103,7 +118,11 @@ export default function GlassSelect({ id, value, options, onChange, label, title
         value={value}
         onChange={(e) => onChange(e.target.value)}
       >
-        {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+        {options.map((o) => (
+          <option key={o.value} value={o.value}>
+            {o.label}
+          </option>
+        ))}
       </select>
       <button
         ref={btnRef}
@@ -121,7 +140,14 @@ export default function GlassSelect({ id, value, options, onChange, label, title
         <span className="ft-pop-value">{current?.label}</span>
         {current?.hint && <span className="ft-pop-hint">{current.hint}</span>}
         <svg className="ft-pop-chev" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
-          <path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+          <path
+            d="M2.5 4.5 6 8l3.5-3.5"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.6"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
         </svg>
       </button>
       {open && (
@@ -150,7 +176,9 @@ export default function GlassSelect({ id, value, options, onChange, label, title
                 onClick={() => choose(o.value)}
                 onMouseEnter={() => setFocusIdx(i)}
               >
-                <span className="ft-pop-check" aria-hidden="true">{selected ? '✓' : ''}</span>
+                <span className="ft-pop-check" aria-hidden="true">
+                  {selected ? '✓' : ''}
+                </span>
                 <span className="ft-pop-text">
                   <span className="ft-pop-label">{o.label}</span>
                   {o.hint && <span className="ft-pop-sub">{o.hint}</span>}

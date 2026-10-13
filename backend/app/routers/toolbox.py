@@ -1,4 +1,5 @@
 import mimetypes
+import os
 import shutil
 
 from fastapi import APIRouter, File, HTTPException, Query, UploadFile
@@ -77,6 +78,61 @@ def upload(file: UploadFile = File(...)) -> dict:
         status = 413 if "cap" in (result.get("reason") or "") else 400
         raise HTTPException(status_code=status, detail=result.get("reason"))
     return result
+
+
+@router.post("/stage")
+def stage(files: list[UploadFile] = File(...),
+          dest_dir: str = Query(...)) -> dict:
+    """Stage dropped files straight into a library folder on this computer.
+
+    The browser cannot write to host paths, so drag-drop posts the bytes
+    here and the daemon files them under `dest_dir` (created if missing).
+    Names are sanitized to basenames — no traversal out of `dest_dir`.
+    """
+    if not os.path.isabs(dest_dir):
+        raise HTTPException(status_code=400, detail="dest_dir must be absolute")
+    try:
+        os.makedirs(dest_dir, exist_ok=True)
+    except OSError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    if not files:
+        raise HTTPException(status_code=400, detail="no files uploaded")
+    staged: list[dict] = []
+    for f in files:
+        name = tb.safe_upload_name(f.filename or "upload")
+        dest = os.path.join(dest_dir, name)
+        # Belt and braces: the sanitized name has no separators, but
+        # confirm the join cannot escape dest_dir (symlinks, "..").
+        if os.path.dirname(os.path.abspath(dest)) != os.path.abspath(dest_dir):
+            raise HTTPException(status_code=400, detail=f"bad filename: {f.filename}")
+        written = 0
+        try:
+            with open(dest, "wb") as out:
+                while True:
+                    chunk = f.file.read(1024 * 1024)
+                    if not chunk:
+                        break
+                    written += len(chunk)
+                    if written > tb.UPLOAD_MAX_BYTES:
+                        out.close()
+                        try:
+                            os.unlink(dest)
+                        except OSError:
+                            pass
+                        raise HTTPException(status_code=413,
+                                            detail="file exceeds the 500 MB upload cap")
+                    out.write(chunk)
+        except OSError as e:
+            raise HTTPException(status_code=400, detail=str(e))
+        if written == 0:
+            try:
+                os.unlink(dest)
+            except OSError:
+                pass
+            raise HTTPException(status_code=400,
+                                detail=f"empty file — nothing staged: {f.filename}")
+        staged.append({"filename": name, "path": dest, "size": written})
+    return {"ok": True, "dest_dir": os.path.abspath(dest_dir), "staged": staged}
 
 
 @router.get("/file")

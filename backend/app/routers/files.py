@@ -4,9 +4,9 @@ import shutil
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Query
 from fastapi.responses import FileResponse
 
-from ..services.files import get_browser, storage_breakdown, MAX_THUMB_BYTES, THUMB_PULL_TIMEOUT
-from ..services.media_metadata import extract_metadata
 from ..services.devices import get_service
+from ..services.files import MAX_THUMB_BYTES, THUMB_PULL_TIMEOUT, get_browser, storage_breakdown
+from ..services.media_metadata import extract_metadata
 
 router = APIRouter(tags=["files-photos"])
 

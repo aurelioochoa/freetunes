@@ -8,6 +8,9 @@ from ..models import SyncAction, SyncItem, SyncPreview, Track
 
 MUSIC_EXTS = {".mp3", ".m4a", ".m4b", ".flac", ".opus", ".ogg", ".wav", ".aac"}
 BOOK_EXTS = {".epub", ".pdf", ".mobi", ".azw3", ".fb2", ".txt", ".cbz"}
+# Audiobooks overlap music containers (.m4b is the classic one) but are
+# scanned from their own folder so chapters/duration stay separate.
+AUDIOBOOK_EXTS = {".m4b", ".m4a", ".mp3", ".opus", ".ogg"}
 
 
 def sha256_file(path: str, chunk: int = 1024 * 1024) -> str:
@@ -79,6 +82,15 @@ def scan_music(root: str) -> list[Track]:
 
 def scan_books(root: str) -> list[Track]:
     return scan_dir(root, BOOK_EXTS)
+
+
+def scan_for_target(root: str, bundle_id: str) -> list[Track]:
+    bundle = bundle_id.lower()
+    if "bookplayer" in bundle:
+        return scan_dir(root, AUDIOBOOK_EXTS)
+    if any(name in bundle for name in ("readest", "books")):
+        return scan_books(root)
+    return scan_music(root)
 
 
 def plan_sync(

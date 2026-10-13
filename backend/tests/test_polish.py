@@ -28,13 +28,15 @@ def _read(path: str) -> str:
 # --- Themes ---
 def test_theme_overrides():
     css = _read(CSS)
-    assert '[data-theme="light"]' in css, "explicit light theme override"
-    assert '[data-theme="dark"]' in css, "explicit dark theme override"
+    assert '[data-theme="light"]' in css or "[data-theme='light']" in css, \
+        "explicit light theme override"
+    assert '[data-theme="dark"]' in css or "[data-theme='dark']" in css, \
+        "explicit dark theme override"
 
 
 def test_accent_themes():
     css = _read(CSS)
-    assert re.search(r'\[data-accent="[a-z]+"\][^}]*--accent', css), \
+    assert re.search(r"\[data-accent=['\"][a-z]+['\"]\][^}]*--accent", css), \
         "accent themes must set --accent"
 
 

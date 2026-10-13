@@ -4,13 +4,20 @@ import type { AppInfo } from '../api';
 const APP_ICONS: Record<string, string> = {
   music: '/app-vlc.svg',
   books: '/app-readest.svg',
-  audiobooks: '/app-bookplayer.svg'
+  audiobooks: '/app-bookplayer.svg',
 };
 
 const ICONS: Record<string, ReactNode> = {
   music: (
     <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
-      <path d="M6 12.5a2 2 0 1 1-4 0 2 2 0 0 1 4 0Zm8-9a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM6 10.5V3l8-2v8" stroke="currentColor" strokeWidth="1.5" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+      <path
+        d="M6 12.5a2 2 0 1 1-4 0 2 2 0 0 1 4 0Zm8-9a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM6 10.5V3l8-2v8"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        fill="none"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
     </svg>
   ),
   books: (
@@ -52,7 +59,10 @@ const ICONS: Record<string, ReactNode> = {
   ),
   toolbox: (
     <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
-      <path d="M10.5 2.5a2.5 2.5 0 0 0-3.4 3L2 10.6V14h3.4l5.1-5.1a2.5 2.5 0 0 0 3-3.4l-1.8 1.8-2.1-.6-.6-2.1 1.5-2.1Z" strokeLinejoin="round" />
+      <path
+        d="M10.5 2.5a2.5 2.5 0 0 0-3.4 3L2 10.6V14h3.4l5.1-5.1a2.5 2.5 0 0 0 3-3.4l-1.8 1.8-2.1-.6-.6-2.1 1.5-2.1Z"
+        strokeLinejoin="round"
+      />
     </svg>
   ),
   firmware: (
@@ -83,12 +93,21 @@ const ICONS: Record<string, ReactNode> = {
   settings: (
     <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
       <circle cx="8" cy="8" r="2.2" />
-      <path d="M8 1.8v2M8 12.2v2M1.8 8h2M12.2 8h2M3.6 3.6l1.4 1.4M11 11l1.4 1.4M12.4 3.6 11 5M5 11l-1.4 1.4" strokeLinecap="round" />
+      <path
+        d="M8 1.8v2M8 12.2v2M1.8 8h2M12.2 8h2M3.6 3.6l1.4 1.4M11 11l1.4 1.4M12.4 3.6 11 5M5 11l-1.4 1.4"
+        strokeLinecap="round"
+      />
     </svg>
-  )
+  ),
 };
 
-export default function Sidebar({ view, setView, counts = {}, apps = [], connectedName }: {
+export default function Sidebar({
+  view,
+  setView,
+  counts = {},
+  apps = [],
+  connectedName,
+}: {
   view: string;
   setView: (v: string) => void;
   counts?: Record<string, number>;
@@ -105,17 +124,20 @@ export default function Sidebar({ view, setView, counts = {}, apps = [], connect
     ['backup', 'Backup', ''],
     ['diagnostics', 'Diagnostics', ''],
     ['toolbox', 'Toolbox', ''],
-    ['firmware', 'Firmware', '']
+    ['firmware', 'Firmware', ''],
   ];
   const installedById: Record<string, boolean> = {};
   for (const a of apps) installedById[a.bundle_id] = a.installed;
   return (
     <aside className="ft-sidebar">
-      <div className="ft-brand">free<span>tunes</span></div>
+      <div className="ft-brand">
+        free<span>tunes</span>
+      </div>
       <div className="ft-section">Devices</div>
       <div className="ft-nav">
         <button className={view === 'device' ? 'active' : ''} onClick={() => setView('device')}>
-          {ICONS.device}<span className="ft-nav-label">{connectedName || 'iPhone (USB)'}</span>
+          {ICONS.device}
+          <span className="ft-nav-label">{connectedName || 'iPhone (USB)'}</span>
         </button>
       </div>
       <div className="ft-section">Library</div>
@@ -123,17 +145,23 @@ export default function Sidebar({ view, setView, counts = {}, apps = [], connect
         {items.map(([k, label, bid]) => {
           const missing = bid !== '' && apps.length > 0 && installedById[bid] === false;
           return (
-            <button key={k}
+            <button
+              key={k}
               className={`${view === k ? 'active' : ''}${missing ? ' not-installed' : ''}`}
               onClick={() => setView(k)}
-              title={missing ? 'Not installed on the iPhone — get it free on the App Store' : label}>
-              {APP_ICONS[k]
-                ? <img src={APP_ICONS[k]} alt="" aria-hidden="true" className="ft-appicon" />
-                : ICONS[k]}
+              title={missing ? 'Not installed on the iPhone — get it free on the App Store' : label}
+            >
+              {APP_ICONS[k] ? (
+                <img src={APP_ICONS[k]} alt="" aria-hidden="true" className="ft-appicon" />
+              ) : (
+                ICONS[k]
+              )}
               <span className="ft-nav-label">{label}</span>
-              {missing
-                ? <span className="ft-missing">get app</span>
-                : (counts[k] ?? 0) > 0 && <span className="ft-badge">{counts[k]}</span>}
+              {missing ? (
+                <span className="ft-missing">get app</span>
+              ) : (
+                (counts[k] ?? 0) > 0 && <span className="ft-badge">{counts[k]}</span>
+              )}
             </button>
           );
         })}
@@ -143,10 +171,7 @@ export default function Sidebar({ view, setView, counts = {}, apps = [], connect
         {(['docs', 'settings'] as const).map((k) => {
           const label = k === 'docs' ? 'Documentation' : 'Settings';
           return (
-            <button key={k}
-              className={view === k ? 'active' : ''}
-              onClick={() => setView(k)}
-              title={label}>
+            <button key={k} className={view === k ? 'active' : ''} onClick={() => setView(k)} title={label}>
               {ICONS[k]}
               <span className="ft-nav-label">{label}</span>
               {(counts[k] ?? 0) > 0 && <span className="ft-badge">{counts[k]}</span>}

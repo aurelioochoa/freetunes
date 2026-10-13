@@ -4,12 +4,12 @@ import shutil
 import subprocess
 
 import pytest
-from PIL import Image
 from fastapi.testclient import TestClient
+from PIL import Image
 
 from app.main import create_app
-from app.services.media_metadata import extract_metadata
 from app.services.files import FileBrowser
+from app.services.media_metadata import extract_metadata
 
 client = TestClient(create_app())
 

@@ -15,8 +15,8 @@ def _read(path: str) -> str:
 
 def _uvicorn_line(text: str) -> str:
     return next(
-        l for l in text.splitlines()
-        if "uvicorn" in l and "app.main:app" in l
+        line for line in text.splitlines()
+        if "uvicorn" in line and "app.main:app" in line
     )
 
 
@@ -26,19 +26,19 @@ def _make_target_recipe(text: str, target: str) -> str:
     # Needed because the standard Makefile also has a prod `run` target
     # whose uvicorn line must NOT carry --reload.
     lines = text.splitlines()
-    start = next(i for i, l in enumerate(lines) if l.startswith(target + ":"))
+    start = next(i for i, line in enumerate(lines) if line.startswith(target + ":"))
     out = []
-    for l in lines[start + 1:]:
-        if l != "" and not l[0].isspace():
+    for line in lines[start + 1:]:
+        if line != "" and not line[0].isspace():
             break
-        out.append(l)
+        out.append(line)
     return "\n".join(out)
 
 
 def _make_dev_backend_line(text: str) -> str:
     return next(
-        l for l in _make_target_recipe(text, "dev-backend").splitlines()
-        if "uvicorn" in l and "app.main:app" in l
+        line for line in _make_target_recipe(text, "dev-backend").splitlines()
+        if "uvicorn" in line and "app.main:app" in line
     )
 
 
@@ -119,6 +119,7 @@ def test_makefile_dev_backend_log_level():
 
 def test_logging_formatter_colors_levels():
     import logging
+
     from app.logging_setup import ColoredFormatter
     rec = logging.LogRecord(
         "freetunes.api", logging.ERROR, __file__, 1, "boom", (), None)
@@ -132,6 +133,7 @@ def test_logging_formatter_colors_levels():
 
 def test_logging_color_env_overrides(monkeypatch):
     import io
+
     from app.logging_setup import _use_color
 
     class Tty(io.StringIO):

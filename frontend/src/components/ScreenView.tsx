@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode, type Syntheti
 import { api, type ScreenStatus } from '../api';
 import { DEVICE_MODELS } from '../devices';
 import DevModeControls from './DevModeControls';
+import ReorderChecklist from './ReorderChecklist';
 import IPhoneFrame from './IPhoneFrame';
 import ValeriaViewer, { type ValeriaConn } from './ValeriaViewer';
 
@@ -58,19 +59,39 @@ function isLandscape(img: HTMLImageElement | null): boolean | null {
 }
 
 function Empty({ className = '', children }: { className?: string; children: ReactNode }) {
-  return <div className="ft-table"><div className={`ft-empty ${className}`.trim()}>{children}</div></div>;
+  return (
+    <div className="ft-table">
+      <div className={`ft-empty ${className}`.trim()}>{children}</div>
+    </div>
+  );
 }
 
 function RotateButton({ landscape, onToggle }: { landscape: boolean; onToggle: () => void }) {
   return (
-    <button className="ft-icon-btn" onClick={onToggle} aria-pressed={landscape}
-      title={landscape ? 'Phone is upright again — back to portrait' : 'Phone is sideways — flip the frame to landscape'}>
+    <button
+      className="ft-icon-btn"
+      onClick={onToggle}
+      aria-pressed={landscape}
+      title={
+        landscape
+          ? 'Phone is upright again — back to portrait'
+          : 'Phone is sideways — flip the frame to landscape'
+      }
+    >
       {landscape ? '⤢ Portrait' : '⤢ Landscape'}
     </button>
   );
 }
 
-export default function ScreenView({ udid, modelId, deviceName }: { udid: string; modelId?: string; deviceName?: string }) {
+export default function ScreenView({
+  udid,
+  modelId,
+  deviceName,
+}: {
+  udid: string;
+  modelId?: string;
+  deviceName?: string;
+}) {
   const [status, setStatus] = useState<ScreenStatus | null>(null);
   const [failed, setFailed] = useState(false);
   const [mode, setMode] = useState<Mode>('preview');
@@ -110,7 +131,9 @@ export default function ScreenView({ udid, modelId, deviceName }: { udid: string
     setContourPick(v);
     try {
       localStorage.setItem(FRAME_KEY, v);
-    } catch { /* private mode */ }
+    } catch {
+      /* private mode */
+    }
   }
 
   const applyStatus = useCallback((s: ScreenStatus) => {
@@ -143,7 +166,9 @@ export default function ScreenView({ udid, modelId, deviceName }: { udid: string
     setLandscape(false);
     load();
     const poll = setInterval(() => {
-      api.screenStatus(udid).then(applyStatus, () => { /* keep last good status */ });
+      api.screenStatus(udid).then(applyStatus, () => {
+        /* keep last good status */
+      });
     }, 10000);
     return () => clearInterval(poll);
   }, [udid, load, applyStatus]);
@@ -172,46 +197,59 @@ export default function ScreenView({ udid, modelId, deviceName }: { udid: string
     }
   }
 
-  const startServer = (which: 'hd' | 'valeria') => act(which,
-    which === 'hd'
-      ? 'Starting the HD server — tunnel + page take ~10–20 s the first time…'
-      : 'Starting QuickTime over USB — claiming the device takes ~5–10 s the first time…',
-    async () => {
-      const r = which === 'hd' ? await api.screenHdStart(udid) : await api.screenValeriaStart(udid);
-      if (!(r.ok && r.running)) return r.reason || `${which === 'hd' ? 'HD' : 'QuickTime'} did not start.`;
-      setMode(which);
-      return which === 'hd'
-        ? 'HD is live — full-rate video inside the frame below.'
-        : 'QuickTime is live — 30–60 fps video inside the frame below, no Developer Mode needed.';
-    });
+  const startServer = (which: 'hd' | 'valeria') =>
+    act(
+      which,
+      which === 'hd'
+        ? 'Starting the HD server — tunnel + page take ~10–20 s the first time…'
+        : 'Starting QuickTime over USB — claiming the device takes ~5–10 s the first time…',
+      async () => {
+        const r = which === 'hd' ? await api.screenHdStart(udid) : await api.screenValeriaStart(udid);
+        if (!(r.ok && r.running)) return r.reason || `${which === 'hd' ? 'HD' : 'QuickTime'} did not start.`;
+        setMode(which);
+        return which === 'hd'
+          ? 'HD is live — full-rate video inside the frame below.'
+          : 'QuickTime is live — 30–60 fps video inside the frame below, no Developer Mode needed.';
+      }
+    );
 
-  const stopServer = (which: 'hd' | 'valeria') => act(which, 'Stopping…', async () => {
-    await (which === 'hd' ? api.screenHdStop() : api.screenValeriaStop());
-    return which === 'hd' ? 'HD server stopped.' : 'QuickTime server stopped.';
-  });
+  const stopServer = (which: 'hd' | 'valeria') =>
+    act(which, 'Stopping…', async () => {
+      await (which === 'hd' ? api.screenHdStop() : api.screenValeriaStop());
+      return which === 'hd' ? 'HD server stopped.' : 'QuickTime server stopped.';
+    });
 
   /** pip install of the fork, or the Linux usbmuxd build — same shape. */
   const runSetup = (which: 'install' | 'usbmux') => {
     setInstallLog('');
     const install = which === 'install';
-    return act(which, install
-      ? 'Installing QuickTime dependencies — pip takes ~1–3 min the first time…'
-      : 'Running the Linux USB setup — first build takes ~5–10 min, then it needs root…',
-    async () => {
-      const r = install ? await api.screenValeriaInstall() : await api.screenValeriaUsbmuxSetup();
-      if (r.ok && r.installed) {
-        return r.note || `${install ? 'Installed' : 'USB setup done'} — replug the iPhone, tap Trust, then press Start QuickTime.`;
+    return act(
+      which,
+      install
+        ? 'Installing QuickTime dependencies — pip takes ~1–3 min the first time…'
+        : 'Running the Linux USB setup — first build takes ~5–10 min, then it needs root…',
+      async () => {
+        const r = install ? await api.screenValeriaInstall() : await api.screenValeriaUsbmuxSetup();
+        if (r.ok && r.installed) {
+          return (
+            r.note ||
+            `${install ? 'Installed' : 'USB setup done'} — replug the iPhone, tap Trust, then press Start QuickTime.`
+          );
+        }
+        if (r.install_running) return r.reason || 'Already running — wait, then press Refresh.';
+        if (r.log) setInstallLog(r.log.slice(-800));
+        return (
+          r.reason ||
+          (install
+            ? 'Install did not finish — try the manual command below.'
+            : 'USB setup did not finish — try the command in a terminal (it needs sudo).')
+        );
       }
-      if (r.install_running) return r.reason || 'Already running — wait, then press Refresh.';
-      if (r.log) setInstallLog(r.log.slice(-800));
-      return r.reason || (install
-        ? 'Install did not finish — try the manual command below.'
-        : 'USB setup did not finish — try the command in a terminal (it needs sudo).');
-    });
+    );
   };
 
-  const airplay = (start: boolean, embed = true) => act('airplay', start ? 'Starting AirPlay…' : 'Stopping AirPlay…',
-    async () => {
+  const airplay = (start: boolean, embed = true) =>
+    act('airplay', start ? 'Starting AirPlay…' : 'Stopping AirPlay…', async () => {
       setAirSeen(false);
       if (!start) {
         await api.screenAirplayStop();
@@ -225,19 +263,21 @@ export default function ScreenView({ udid, modelId, deviceName }: { udid: string
     });
 
   /** Restart the receiver in the other render mode (page ⇄ window). */
-  const airplaySwitch = (embed: boolean) => act('airplay', 'Restarting AirPlay…', async () => {
-    await api.screenAirplayStop();
-    const r = await api.screenAirplayStart(embed);
-    setAirSeen(false);
-    return r.ok ? 'AirPlay receiver restarted.' : r.reason || 'AirPlay did not start.';
-  });
+  const airplaySwitch = (embed: boolean) =>
+    act('airplay', 'Restarting AirPlay…', async () => {
+      await api.screenAirplayStop();
+      const r = await api.screenAirplayStart(embed);
+      setAirSeen(false);
+      return r.ok ? 'AirPlay receiver restarted.' : r.reason || 'AirPlay did not start.';
+    });
 
-  const snapshot = () => act('shot', 'Taking a screenshot…', async () => {
-    await api.screenSnapshot(udid);
-    return status?.live
-      ? 'Screenshot saved — that is exactly what the iPhone shows.'
-      : 'Saved the placeholder — plug in your iPhone for real pixels.';
-  });
+  const snapshot = () =>
+    act('shot', 'Taking a screenshot…', async () => {
+      await api.screenSnapshot(udid);
+      return status?.live
+        ? 'Screenshot saved — that is exactly what the iPhone shows.'
+        : 'Saved the placeholder — plug in your iPhone for real pixels.';
+    });
 
   async function copyInstallCommand(cmd: string) {
     try {
@@ -295,8 +335,13 @@ export default function ScreenView({ udid, modelId, deviceName }: { udid: string
       return failed ? (
         <Empty>
           <strong>Could not reach the screen service</strong>
-          <p>Is the backend running? Start it with <span className="ft-mono">make dev-backend</span>, then press Refresh.</p>
-          <button className="ft-sync-btn" onClick={load}>Retry</button>
+          <p>
+            Is the backend running? Start it with <span className="ft-mono">make dev-backend</span>, then
+            press Refresh.
+          </p>
+          <button className="ft-sync-btn" onClick={load}>
+            Retry
+          </button>
         </Empty>
       ) : (
         <div className="ft-screen-stage" aria-busy="true" aria-label="Loading screen">
@@ -312,10 +357,16 @@ export default function ScreenView({ udid, modelId, deviceName }: { udid: string
             <div className="ft-screen-toolbar">
               <span className="ft-livepill on">● QUICKTIME LIVE</span>
               <span className={valeriaFps !== null ? 'ft-livepill on' : 'ft-livepill'} role="status">
-                {valeriaFps !== null ? `${valeriaFps} fps` : valeriaConn === 'error' ? '○ RECONNECTING' : '○ CONNECTING'}
+                {valeriaFps !== null
+                  ? `${valeriaFps} fps`
+                  : valeriaConn === 'error'
+                    ? '○ RECONNECTING'
+                    : '○ CONNECTING'}
               </span>
               <span className="ft-hint">H.264 over USB — the fast preview, no Developer Mode.</span>
-              <button className="ft-icon-btn" disabled={!!busy} onClick={() => stopServer('valeria')}>Stop QuickTime</button>
+              <button className="ft-icon-btn" disabled={!!busy} onClick={() => stopServer('valeria')}>
+                Stop QuickTime
+              </button>
               <RotateButton landscape={landscape} onToggle={() => setLandscape((v) => !v)} />
             </div>
             {phone(<ValeriaViewer wsUrl={valeriaWs} onFps={setValeriaFps} onConn={setValeriaConn} />)}
@@ -326,40 +377,61 @@ export default function ScreenView({ udid, modelId, deviceName }: { udid: string
       return (
         <Empty className="ft-qt">
           <strong>QuickTime over USB — the fast preview</strong>
-          <p className="ft-qt-sub">Same protocol QuickTime Player uses: 30–60 fps H.264 over USB,
-            any trusted iPhone, <strong>no Developer Mode</strong>. While streaming
-            the phone shows a fake 9:41 clock with notifications hidden (presentation mode).</p>
+          <p className="ft-qt-sub">
+            Same protocol QuickTime Player uses: 30–60 fps H.264 over USB, any trusted iPhone,{' '}
+            <strong>no Developer Mode</strong>. While streaming the phone shows a fake 9:41 clock with
+            notifications hidden (presentation mode).
+          </p>
           {!!valeria?.needs?.length && (
             <ol className="ft-needs ft-qt-needs">
-              {valeria.needs.map((n) => <li key={n}>{n}</li>)}
+              {valeria.needs.map((n) => (
+                <li key={n}>{n}</li>
+              ))}
             </ol>
           )}
           {needsInstall && valeria?.install_command && (
             <div className="ft-cmd-box" aria-label="Manual install command">
               <code>{valeria.install_command}</code>
-              <button className="ft-icon-btn" onClick={() => copyInstallCommand(valeria.install_command || '')}
-                title="Copy the manual pip command">
+              <button
+                className="ft-icon-btn"
+                onClick={() => copyInstallCommand(valeria.install_command || '')}
+                title="Copy the manual pip command"
+              >
                 {copied ? '✓ Copied' : '⧉ Copy'}
               </button>
             </div>
           )}
           <div className="ft-qt-actions" role="group" aria-label="QuickTime actions">
             {needsInstall && (
-              <button className="ft-icon-btn" disabled={!!busy || !!valeria?.install_running}
+              <button
+                className="ft-icon-btn"
+                disabled={!!busy || !!valeria?.install_running}
                 onClick={() => runSetup('install')}
-                title="Run pip install in the backend — same command as above">
+                title="Run pip install in the backend — same command as above"
+              >
                 {busy === 'install' || valeria?.install_running ? '⏳ Installing…' : '⬇ Install dependencies'}
               </button>
             )}
             {!qtUsbmuxReady && (
-              <button className="ft-icon-btn" disabled={!!busy} onClick={() => runSetup('usbmux')}
-                title="Build the usbmuxd fork and switch the USB service to it (needs root — may ask you to run it in a terminal instead)">
+              <button
+                className="ft-icon-btn"
+                disabled={!!busy}
+                onClick={() => runSetup('usbmux')}
+                title="Build the usbmuxd fork and switch the USB service to it (needs root — may ask you to run it in a terminal instead)"
+              >
                 {busy === 'usbmux' ? '⏳ Setting up USB…' : '🔌 Run Linux USB setup'}
               </button>
             )}
-            <button className="ft-sync-btn" disabled={!!busy || !udid || needsInstall}
+            <button
+              className="ft-sync-btn"
+              disabled={!!busy || !udid || needsInstall}
               onClick={() => startServer('valeria')}
-              title={needsInstall ? 'Install the dependencies first (one click above)' : 'Start the QuickTime server'}>
+              title={
+                needsInstall
+                  ? 'Install the dependencies first (one click above)'
+                  : 'Start the QuickTime server'
+              }
+            >
               Start QuickTime
             </button>
           </div>
@@ -377,32 +449,54 @@ export default function ScreenView({ udid, modelId, deviceName }: { udid: string
             <div className="ft-screen-toolbar">
               <span className="ft-livepill on">● HD LIVE</span>
               <span className="ft-hint">Full-rate video + audio, straight from the iPhone over USB.</span>
-              <button className="ft-icon-btn" disabled={!!busy} onClick={() => stopServer('hd')}>Stop HD</button>
+              <button className="ft-icon-btn" disabled={!!busy} onClick={() => stopServer('hd')}>
+                Stop HD
+              </button>
               <RotateButton landscape={landscape} onToggle={() => setLandscape((v) => !v)} />
             </div>
-            {phone(<iframe src={status.hd.url} title="Live iPhone screen in full quality"
-              className="ft-screen-hd" allow="autoplay; fullscreen" />)}
+            {phone(
+              <iframe
+                src={status.hd.url}
+                title="Live iPhone screen in full quality"
+                className="ft-screen-hd"
+                allow="autoplay; fullscreen"
+              />
+            )}
           </div>
         );
       }
       const pmd3 = status.backends.pymobiledevice3;
       return (
         <Empty>
-          <strong>{hdBlocked ? `HD needs iOS 27 — this iPhone runs ${status.ios_version}` : 'HD is off'}</strong>
+          <strong>
+            {hdBlocked ? `HD needs iOS 27 — this iPhone runs ${status.ios_version}` : 'HD is off'}
+          </strong>
           {hdBlocked ? (
-            <p>Apple gates the screen-mirroring service HD uses to iOS 27 and newer;
-              on iOS {status.ios_version} the phone answers “Remote control requires
-              iOS 27.0 or later”. Use <strong>QuickTime (USB)</strong> for fast video,
+            <p>
+              Apple gates the screen-mirroring service HD uses to iOS 27 and newer; on iOS{' '}
+              {status.ios_version} the phone answers “Remote control requires iOS 27.0 or later”. Use{' '}
+              <strong>QuickTime (USB)</strong> for fast video,
               <strong> Preview (USB)</strong> for stills or
-              <strong> AirPlay (Wi-Fi)</strong> for full-rate video with sound.</p>
+              <strong> AirPlay (Wi-Fi)</strong> for full-rate video with sound.
+            </p>
           ) : (
-            <p>Full-rate HEVC video over USB — needs <span className="ft-mono">pymobiledevice3</span>,
-              a trusted iPhone with Developer Mode on (iOS 17.4+ needs no extra setup).</p>
+            <p>
+              Full-rate HEVC video over USB — needs <span className="ft-mono">pymobiledevice3</span>, a
+              trusted iPhone with Developer Mode on (iOS 17.4+ needs no extra setup).
+            </p>
           )}
-          <button className="ft-sync-btn" disabled={!!busy || !udid || !pmd3 || hdBlocked}
+          <button
+            className="ft-sync-btn"
+            disabled={!!busy || !udid || !pmd3 || hdBlocked}
             onClick={() => startServer('hd')}
-            title={hdBlocked ? `HD needs iOS 27 or newer — this iPhone runs ${status.ios_version}`
-              : !pmd3 ? 'Install pymobiledevice3 first (see checklist)' : 'Start the HD server'}>
+            title={
+              hdBlocked
+                ? `HD needs iOS 27 or newer — this iPhone runs ${status.ios_version}`
+                : !pmd3
+                  ? 'Install pymobiledevice3 first (see checklist)'
+                  : 'Start the HD server'
+            }
+          >
             Start HD
           </button>
           {!pmd3 && <p className="ft-mono">{status.hints.pymobiledevice3}</p>}
@@ -416,9 +510,16 @@ export default function ScreenView({ udid, modelId, deviceName }: { udid: string
           {airRunning && airEmbedded && (
             <div className="ft-screen-stage">
               {phone(
-                <img ref={imgRef} className="ft-screen-img" alt="Live AirPlay mirror of the iPhone"
+                <img
+                  ref={imgRef}
+                  className="ft-screen-img"
+                  alt="Live AirPlay mirror of the iPhone"
                   src={api.screenAirplayStreamUrl()}
-                  onLoad={(e) => { setAirSeen(true); onImg(e); }} />,
+                  onLoad={(e) => {
+                    setAirSeen(true);
+                    onImg(e);
+                  }}
+                />,
                 <>
                   <span className={airSeen ? 'ft-livepill on' : 'ft-livepill'}>
                     {airSeen ? '● AIRPLAY LIVE' : '○ WAITING FOR IPHONE'}
@@ -426,47 +527,69 @@ export default function ScreenView({ udid, modelId, deviceName }: { udid: string
                   <span className="ft-hint">
                     Wi-Fi mirror, view-only. Sound plays through this computer's speakers, not the browser.
                   </span>
-                </>,
+                </>
               )}
             </div>
           )}
           <Empty>
             <strong>AirPlay mirror (Wi-Fi)</strong>
-            <p>{air?.howto}. Best quality with sound — freetunes pretends
-              to be an Apple TV. Both devices must share one Wi-Fi network.</p>
+            <p>
+              {air?.howto}. Best quality with sound — freetunes pretends to be an Apple TV. Both devices must
+              share one Wi-Fi network.
+            </p>
             {airNeeds.length > 0 && !airRunning && (
               <>
-                <p>This computer is missing {airNeeds.length === 1 ? 'one piece' : 'two pieces'} —
-                  run {airNeeds.length === 1 ? 'this' : 'these'} once, then press Start:</p>
+                <p>
+                  This computer is missing {airNeeds.length === 1 ? 'one piece' : 'two pieces'} — run{' '}
+                  {airNeeds.length === 1 ? 'this' : 'these'} once, then press Start:
+                </p>
                 <ol className="ft-needs">
                   {airNeeds.map((n) => {
                     const [label, ...rest] = n.split(': ');
-                    return <li key={n}>{label}: <span className="ft-mono">{rest.join(': ')}</span></li>;
+                    return (
+                      <li key={n}>
+                        {label}: <span className="ft-mono">{rest.join(': ')}</span>
+                      </li>
+                    );
                   })}
                 </ol>
               </>
             )}
             <div className="ft-media-tools" style={{ justifyContent: 'center' }}>
-              <button className="ft-sync-btn" disabled={!!busy || (!airReady && !airRunning)}
+              <button
+                className="ft-sync-btn"
+                disabled={!!busy || (!airReady && !airRunning)}
                 onClick={() => airplay(!airRunning)}
-                title={!airReady && !airRunning
-                  ? 'Install uxplay and start avahi-daemon first (commands above)'
-                  : airRunning ? 'Stop the receiver' : 'Start the receiver'}>
+                title={
+                  !airReady && !airRunning
+                    ? 'Install uxplay and start avahi-daemon first (commands above)'
+                    : airRunning
+                      ? 'Stop the receiver'
+                      : 'Start the receiver'
+                }
+              >
                 {airRunning ? 'Stop AirPlay receiver' : 'Start AirPlay receiver'}
               </button>
               {airRunning && (
-                <button className="ft-icon-btn" disabled={!!busy} onClick={() => airplaySwitch(!airEmbedded)}
-                  title={airEmbedded
-                    ? "Restart the receiver with uxplay's own window (full resolution)"
-                    : 'Restart the receiver so the mirror renders inside freetunes'}>
+                <button
+                  className="ft-icon-btn"
+                  disabled={!!busy}
+                  onClick={() => airplaySwitch(!airEmbedded)}
+                  title={
+                    airEmbedded
+                      ? "Restart the receiver with uxplay's own window (full resolution)"
+                      : 'Restart the receiver so the mirror renders inside freetunes'
+                  }
+                >
                   {airEmbedded ? 'Use a separate window' : 'Bring the mirror into this page'}
                 </button>
               )}
             </div>
             {airRunning && !airEmbedded && (
-              <p>The mirror is playing in uxplay's own desktop window —
-                it is a GStreamer window, so it cannot be moved inside the page.
-                Use the button above to restart it as an in-page stream.</p>
+              <p>
+                The mirror is playing in uxplay's own desktop window — it is a GStreamer window, so it cannot
+                be moved inside the page. Use the button above to restart it as an in-page stream.
+              </p>
             )}
             {!!air?.log && <p className="ft-mono">{air.log}</p>}
           </Empty>
@@ -478,8 +601,10 @@ export default function ScreenView({ udid, modelId, deviceName }: { udid: string
       return (
         <Empty>
           <strong>No iPhone connected</strong>
-          <p>Plug in your iPhone with a USB cable, unlock it, and tap Trust on the phone.
-            The live preview appears here — inside the phone frame, like QuickTime, HD and AirPlay.</p>
+          <p>
+            Plug in your iPhone with a USB cable, unlock it, and tap Trust on the phone. The live preview
+            appears here — inside the phone frame, like QuickTime, HD and AirPlay.
+          </p>
         </Empty>
       );
     }
@@ -487,21 +612,34 @@ export default function ScreenView({ udid, modelId, deviceName }: { udid: string
       <div className="ft-screen-stage">
         {phone(
           playing ? (
-            <img ref={imgRef} key={streamUrl} className="ft-screen-img"
-              alt="Live preview of the iPhone screen" src={streamUrl} onLoad={onImg} />
+            <img
+              ref={imgRef}
+              key={streamUrl}
+              className="ft-screen-img"
+              alt="Live preview of the iPhone screen"
+              src={streamUrl}
+              onLoad={onImg}
+            />
           ) : (
-            <img ref={imgRef} className="ft-screen-img" alt="Last iPhone screenshot"
-              src={api.screenShotUrl(udid)} onLoad={onImg} />
+            <img
+              ref={imgRef}
+              className="ft-screen-img"
+              alt="Last iPhone screenshot"
+              src={api.screenShotUrl(udid)}
+              onLoad={onImg}
+            />
           ),
           <>
             <span className={live ? 'ft-livepill on' : 'ft-livepill'}>
               {live ? '● LIVE PREVIEW' : '○ PLACEHOLDER'}
             </span>
             <span className="ft-hint">
-              {playing ? `${fps} fps polling — view-only, no remote control.` : 'Paused — showing one still frame.'}
-              {' '}For full frame rate, use QuickTime (USB) or HD.
+              {playing
+                ? `${fps} fps polling — view-only, no remote control.`
+                : 'Paused — showing one still frame.'}{' '}
+              For full frame rate, use QuickTime (USB) or HD.
             </span>
-          </>,
+          </>
         )}
       </div>
     );
@@ -513,50 +651,77 @@ export default function ScreenView({ udid, modelId, deviceName }: { udid: string
         <div className="ft-media-count" role="status">
           <strong>{status ? (live ? 'Live screen' : 'Screen (not live yet)') : 'Screen'}</strong>
           <span>
-            {!udid ? 'No iPhone connected.' : live
-              ? `Mirroring ${status?.ios_version ? `iOS ${status.ios_version} · ` : ''}view-only, like 3uTools`
-              : 'Finish the checklist below to get real pixels.'}
+            {!udid
+              ? 'No iPhone connected.'
+              : live
+                ? `Mirroring ${status?.ios_version ? `iOS ${status.ios_version} · ` : ''}view-only, like 3uTools`
+                : 'Finish the checklist below to get real pixels.'}
           </span>
           {status && (
-            <span className={live ? 'ft-livepill on' : 'ft-livepill'}>
-              {live ? '● LIVE' : '○ OFFLINE'}
-            </span>
+            <span className={live ? 'ft-livepill on' : 'ft-livepill'}>{live ? '● LIVE' : '○ OFFLINE'}</span>
           )}
         </div>
         <div className="ft-media-tools">
           <div className="ft-segment" role="tablist" aria-label="Screen mode">
             {MODES.map((m) => (
-              <button key={m.id} role="tab" aria-selected={mode === m.id}
-                className={mode === m.id ? 'on' : ''} onClick={() => setMode(m.id)}>
+              <button
+                key={m.id}
+                role="tab"
+                aria-selected={mode === m.id}
+                className={mode === m.id ? 'on' : ''}
+                onClick={() => setMode(m.id)}
+              >
                 {m.label}
               </button>
             ))}
           </div>
-          <label className="ft-hint" htmlFor="ft-contour">Frame</label>
-          <GlassSelect id="ft-contour" label="Frame" value={contourPick} onChange={pickContour}
+          <label className="ft-hint" htmlFor="ft-contour">
+            Frame
+          </label>
+          <GlassSelect
+            id="ft-contour"
+            label="Frame"
+            value={contourPick}
+            onChange={pickContour}
             title="Match the frame to the iPhone that is sharing — Auto follows the connected iPhone"
-            options={[{ value: 'auto', label: `Auto · ${autoName}` }, ...FRAME_OPTIONS]} />
+            options={[{ value: 'auto', label: `Auto · ${autoName}` }, ...FRAME_OPTIONS]}
+          />
           {mode === 'preview' && (
             <>
               <div className="ft-segment" role="tablist" aria-label="Preview frame rate">
                 {[1, 2, 5].map((f) => (
-                  <button key={f} role="tab" aria-selected={fps === f}
-                    className={fps === f ? 'on' : ''} onClick={() => setFps(f)}
-                    title={`${f} frame${f === 1 ? '' : 's'} per second`}>
+                  <button
+                    key={f}
+                    role="tab"
+                    aria-selected={fps === f}
+                    className={fps === f ? 'on' : ''}
+                    onClick={() => setFps(f)}
+                    title={`${f} frame${f === 1 ? '' : 's'} per second`}
+                  >
                     {f} fps
                   </button>
                 ))}
               </div>
               <div className="ft-segment" role="tablist" aria-label="Preview quality">
                 {QUALITIES.map((x) => (
-                  <button key={x.q} role="tab" aria-selected={quality === x.q}
-                    className={quality === x.q ? 'on' : ''} onClick={() => setQuality(x.q)} title={x.title}>
+                  <button
+                    key={x.q}
+                    role="tab"
+                    aria-selected={quality === x.q}
+                    className={quality === x.q ? 'on' : ''}
+                    onClick={() => setQuality(x.q)}
+                    title={x.title}
+                  >
                     {x.label}
                   </button>
                 ))}
               </div>
-              <button className="ft-icon-btn" disabled={!udid}
-                onClick={() => setPlaying((p) => !p)} aria-label={playing ? 'Pause preview' : 'Resume preview'}>
+              <button
+                className="ft-icon-btn"
+                disabled={!udid}
+                onClick={() => setPlaying((p) => !p)}
+                aria-label={playing ? 'Pause preview' : 'Resume preview'}
+              >
                 {playing ? '❚❚ Pause' : '▶ Play'}
               </button>
               <button className="ft-icon-btn" disabled={!udid || !!busy} onClick={snapshot}>
@@ -564,24 +729,35 @@ export default function ScreenView({ udid, modelId, deviceName }: { udid: string
               </button>
             </>
           )}
-          <button className="ft-icon-btn" onClick={load} aria-label="Refresh screen status">⟳</button>
+          <button className="ft-icon-btn" onClick={load} aria-label="Refresh screen status">
+            ⟳
+          </button>
         </div>
-        {msg && <div className="ft-opmsg" role="status">{msg}</div>}
+        {msg && (
+          <div className="ft-opmsg" role="status">
+            {msg}
+          </div>
+        )}
       </div>
 
       {body()}
 
       {status && status.needs.length > 0 && (
         <div className="ft-media-bar glass" aria-label="Setup checklist">
-          <span className="ft-section" style={{ padding: 0 }}>To get the live screen</span>
-          <ol className="ft-needs">
-            {status.needs.map((n) => <li key={n}>{n}</li>)}
-          </ol>
+          <ReorderChecklist
+            title="To get the live screen"
+            description="Drag the remaining steps to set your priority."
+            items={status.needs.map((need, index) => ({
+              id: `${index}:${need}`,
+              label: need,
+              state: 'todo',
+            }))}
+          />
           <DevModeControls udid={udid} showState={false} onChanged={load} />
           <span className="ft-hint">
-            Background: classic screenshot tools broke on iOS 17+ (Apple moved developer
-            services behind a tunnel). freetunes speaks the new protocol via pymobiledevice3;
-            full history in Compatibility → Live screen.
+            Background: classic screenshot tools broke on iOS 17+ (Apple moved developer services behind a
+            tunnel). freetunes speaks the new protocol via pymobiledevice3; full history in Compatibility →
+            Live screen.
           </span>
         </div>
       )}

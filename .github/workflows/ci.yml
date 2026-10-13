@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+
+      - name: Install backend
+        run: |
+          python -m venv backend/.venv
+          backend/.venv/bin/pip install -q -r backend/requirements.txt
+
+      - name: Install frontend
+        run: pnpm install --frozen-lockfile
+        working-directory: frontend
+
+      # Build first: test_distrib checks the backend serves frontend/dist.
+      - name: Build
+        run: make build
+
+      - name: Check (pytest, lint, typecheck)
+        run: make check
+
+      - name: Coverage
+        run: make coverage

@@ -41,9 +41,9 @@ import sys
 import tempfile
 import time
 import urllib.request
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Callable
 
 from .devices import FakeRunner, SubprocessRunner
 
@@ -365,7 +365,7 @@ async def airplay_frames(port: int = 0,
         while True:
             try:
                 chunk = await asyncio.wait_for(reader.read(65536), tick)
-            except (asyncio.TimeoutError, TimeoutError):
+            except TimeoutError:
                 yield None
                 continue
             if not chunk:

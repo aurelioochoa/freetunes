@@ -86,6 +86,7 @@ def test_content_endpoint_400_on_bad_path():
 
 def _tiny_png() -> bytes:
     from io import BytesIO
+
     from PIL import Image as PILImage
     buf = BytesIO()
     PILImage.new("RGB", (32, 24), (200, 30, 40)).save(buf, "PNG")
@@ -125,6 +126,7 @@ def test_make_thumb_decodes_photo_to_jpeg(tmp_path, monkeypatch):
 
 def test_make_thumb_rejects_heic_without_decoder_and_unknown(monkeypatch):
     import shutil
+
     from app.services.files import FileBrowser
     real_which = shutil.which
     monkeypatch.setattr(shutil, "which",
@@ -178,6 +180,7 @@ def test_make_thumb_decodes_heic_to_jpeg(tmp_path, monkeypatch):
 
 def test_heic_to_jpg_toolbox_falls_back_without_pillow_heif(tmp_path):
     import shutil
+
     import pytest
     if shutil.which("heif-convert") is None and shutil.which("ffmpeg") is None:
         pytest.skip("no HEIC decoder (heif-convert/ffmpeg) on PATH")

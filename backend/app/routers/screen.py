@@ -1,13 +1,12 @@
-from fastapi import APIRouter, Query, Request, Response
-from fastapi.responses import StreamingResponse
-
 import asyncio
 import time
+
+from fastapi import APIRouter, Query, Request, Response
+from fastapi.responses import StreamingResponse
 
 from ..services.devices import get_service
 from ..services.screen import (
     airplay_frames,
-    shutting_down,
     airplay_start,
     airplay_status,
     airplay_stop,
@@ -15,6 +14,7 @@ from ..services.screen import (
     hd_start,
     hd_status,
     hd_stop,
+    shutting_down,
     valeria_install,
     valeria_start,
     valeria_status,

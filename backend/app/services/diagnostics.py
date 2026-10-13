@@ -34,7 +34,9 @@ KIND_BLURB = {
 }
 
 ERROR_HINTS = ("error", "fault", "failed", "crash", "panic", "exception", "denied", "timeout", "corrupt")
-WARN_HINTS = ("warn", "notice", "throttle", "low", "deprecat", "retry", "slow", "thermal")
+#: Order matters: first hit wins, and "slow" contains "low" — so "slow"
+#: must come before "low" or it can never be the match.
+WARN_HINTS = ("warn", "notice", "throttle", "slow", "low", "deprecat", "retry", "thermal")
 
 #: Human explanation per classification keyword. Single source of truth
 #: for the web log viewer's tooltips (`frontend/src/logLevels.ts` mirrors
@@ -98,8 +100,16 @@ CRASH_PATTERN_INFO = {
     "EXC_BAD_ACCESS (SIGSEGV)": "Segmentation fault — invalid or out-of-bounds memory address.",
     "EXC_BAD_ACCESS (SIGBUS)": "Bus error — misaligned address or pointer-authentication failure.",
     "EXC_BREAKPOINT (SIGTRAP)": "Breakpoint trap — violated requirement or Swift runtime trap.",
-    "EXC_RESOURCE": "Resource limit exceeded — CPU time, memory, or I/O (read the subtype).",
+    "EXC_CRASH (SIGQUIT)": "Quit by a managing process — e.g. a keyboard extension over its memory limit.",
+    "EXC_BAD_INSTRUCTION (SIGILL)": "Illegal instruction — corrupted code or an unsupported instruction.",
+    "EXC_GUARD": "Guarded-resource violation — misused a protected file descriptor or Mach port.",
+    "EXC_RESOURCE": "Resource limit exceeded — CPU time, memory, disk writes or wakeups (read the subtype).",
     "0x8badf00d": "Watchdog kill — the app hung (SpringBoard namespace, ate bad food).",
+    "0xdead10cc": "Deadlock kill — held a file / SQLite lock while being suspended.",
+    "0xc00010ff": "Thermal kill — the device was too hot (cool off).",
+    "0xbaaaaaad": "Not a crash — whole-system stackshot from the side + volume button combo.",
+    "0xbad22222": "VoIP app resumed too frequently.",
+    "0xbaadca11": "VoIP push received without reporting a call (bad call).",
     "per-process-limit": "Jetsam reason — the process crossed its own resident-memory limit.",
     "vm-pageshortage": "Jetsam reason — system-wide free-page shortage; background deaths protect the foreground app.",
     "jettisoned": "Jetsam reason — the system jettisoned the process for another reason (not a per-process or page-shortage kill).",
@@ -949,7 +959,6 @@ class Diagnostics:
         if not self.available or shutil.which("idevicecrashreport") is None:
             # Mock mode only: canned previews. Tools present + placeholder
             # UDID never reaches here (crashes() is [] → item None → 404).
-            meta = MOCK_CRASH_META.get(safe, {})
             preview = (
                 f"{safe}\nApp: {item.app}  Date: {item.date or item.mtime or '—'}\n"
                 f"Exception: {item.exception or '—'}\n"

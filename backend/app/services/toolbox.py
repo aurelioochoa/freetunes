@@ -136,8 +136,8 @@ def compress_photo(src: str, dest: str, max_dim: int = 1920, quality: int = 80) 
 
 def heic_to_jpg(src: str, dest: str, quality: int = 90) -> dict:
     try:
-        from pillow_heif import register_heif_opener  # type: ignore
         from PIL import Image
+        from pillow_heif import register_heif_opener  # type: ignore
         register_heif_opener()
         im = Image.open(src)
         im.save(dest, "JPEG", quality=quality)

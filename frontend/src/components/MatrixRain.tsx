@@ -4,12 +4,20 @@ const GLYPHS = 'アイウエオカキクケコサシスセソ0123456789ABCDEF$#*
 
 function motionReduced(): boolean {
   try {
-    if (typeof window !== 'undefined' && typeof window.matchMedia === 'function'
-      && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return true;
-  } catch { /* noop */ }
+    if (
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    )
+      return true;
+  } catch {
+    /* noop */
+  }
   try {
     if (document.documentElement.getAttribute('data-reduce-motion') === '1') return true;
-  } catch { /* noop */ }
+  } catch {
+    /* noop */
+  }
   return false;
 }
 
@@ -53,21 +61,24 @@ export default function MatrixRain() {
       drops = Array.from({ length: cols }, (_, i) => ({
         x: (i + 0.5) * (pw / cols),
         y: Math.random() * ph,
-        speed: 1.5 + Math.random() * 3
+        speed: 1.5 + Math.random() * 3,
       }));
     }
 
     // Light-phosphor on dark surfaces, deep green on light ones.
     const t = document.documentElement.getAttribute('data-theme');
-    const dark = t === 'dark' || t === 'midnight'
-      || (!t && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    const dark =
+      t === 'dark' || t === 'midnight' || (!t && window.matchMedia('(prefers-color-scheme: dark)').matches);
     const head = dark ? '190,255,200' : '20,110,55';
     const tail = dark ? '48,209,88' : '31,157,68';
 
     let last = performance.now();
     function frame(now: number) {
       raf = requestAnimationFrame(frame);
-      if (document.hidden) { last = now; return; }
+      if (document.hidden) {
+        last = now;
+        return;
+      }
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
       ctx!.clearRect(0, 0, w, h);

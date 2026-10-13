@@ -36,7 +36,7 @@ KEY_FILES = {"Info.plist", "Manifest.db", "Manifest.plist", "Status.plist", "Man
 
 def _iso_from_mtime(ts: float) -> str:
     try:
-        return datetime.datetime.fromtimestamp(ts, tz=datetime.timezone.utc).isoformat()
+        return datetime.datetime.fromtimestamp(ts, tz=datetime.UTC).isoformat()
     except (OSError, ValueError, OverflowError):
         return ""
 
